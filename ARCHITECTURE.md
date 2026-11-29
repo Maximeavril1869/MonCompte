@@ -240,3 +240,19 @@ Le service worker ignore désormais les requêtes vers d'autres adresses (aucun 
 
 - Règle CSS unique, au début de la feuille de style : `@media (orientation:landscape) and (min-width:700px)`. Elle élargit `#app` (1 180 px maximum), ajoute les marges d'encoche (`env(safe-area-inset-left/right)`) à `#app` et à la barre d'onglets et élargit les fenêtres de saisie (760 px). **Une seule colonne** (choix de l'utilisateur : les deux colonnes essayées en version 65 ont été retirées). Le portrait n'est pas touché.
 - `test_debordements.py` vérifie les trois tailles de `PAYSAGES` (844 × 390, 1 024 × 768, 1 194 × 834).
+
+## Identité visuelle (71, 2026-11-29)
+
+Palette « Contraste sombre » (mode sombre uniquement, iPhone et iPad Pro toujours en sombre).
+
+| Rôle | Valeur |
+|---|---|
+| Fond | #000000 |
+| Surfaces | #1C1C1E / #2C2C2E |
+| Bordures | #38383A |
+| Texte | #FFFFFF |
+| Texte secondaire | #9A9A9F |
+| Accent | #FFD400 |
+
+Emplacement : bloc `:root` de `index.html` (`--bg`, `--card`, `--tx`, `--pri`…).
+Polices : Police système iOS, titres en gras serré (système iOS, rien n'est chargé depuis le réseau).

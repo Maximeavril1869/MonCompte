@@ -3,6 +3,16 @@
 Journal des opérations réalisées sur le projet, à relire pour savoir où il en est.
 Les entrées les plus récentes sont en haut. À chaque intervention, ajouter une entrée datée.
 
+## 2026-11-29 — 71 : nouvelle identité visuelle « Contraste sombre » (mode sombre)
+
+- Palette F : fond #000000, surfaces #1C1C1E / #2C2C2E, bordures #38383A, texte #FFFFFF, texte secondaire #9A9A9F, accent #FFD400.
+- Polices : Police système iOS, titres en gras serré (polices système d'iOS, aucune police chargée depuis le réseau : l'app reste locale et hors ligne).
+- Couleurs : bloc `:root` de `index.html` (`--bg`, `--card`, `--tx`, `--pri`…).
+- Thème clair supprimé : sombre par défaut.
+- Texte des boutons passé en noir sur l'accent jaune ; cache `compte-v71` aligné sur `APP_VERSION`.
+- Le nom du dépôt (Suivi) ne correspond pas à celui de l'app (Mon Compte) : renommage évoqué par l'auteur, non fait.
+- Vérifié par captures navigateur (390×844, mode sombre) : aucune erreur de script. Rendu réel sur iPhone / iPad Pro à valider par l'auteur.
+
 ## 2026-11-23 (suite) — Fiches validées : un menu par année (version 70)
 
 - Demande : un menu repliable par année dans les fiches validées. Choix validés : année en cours dépliée de base, les autres repliées ; titre « année + nombre de fiches » ; fiches du plus récent au plus ancien ; mode « Sélectionner » : tous les menus dépliés. État de chaque année conservé sur l'appareil (clés `paie-an-AAAA` de `FOLD`).
