@@ -136,7 +136,7 @@ const KEY='compte-salaire-v1';
 /* Épargne bloquée et Bien : comptent dans le patrimoine net seulement. Jamais dans le reste à vivre, le budget du jour, les soldes des comptes cochés ni « Sortir du découvert », et on n'y saisit pas de lignes : on met à jour leur valeur (solde de référence). */
 const ILLIQ={bloque:1,bien:1};
 const isLiquid=a=>!ILLIQ[a.type];
-const APP_VERSION='77';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
+const APP_VERSION='78';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
 const CATS={
  'Revenus':['Salaire','Primes','Remboursements','Intérêts','Autres revenus'],
  'Logement':['Loyer / crédit','Charges','Énergie','Internet / téléphone','Assurance habitation','Travaux / mobilier'],
@@ -145,6 +145,7 @@ const CATS={
  'Santé':['Mutuelle','Pharmacie / médecin'],
  'Animaux':['Alimentation','Vétérinaire / pharmacie','Assurance / mutuelle','Toilettage / garde','Accessoires / jouets'],
  'Loisirs':['Restaurants / bars','Sorties','Abonnements','Voyages / vacances','Shopping'],
+ 'Musique':['Instruments','Accessoires','Matériel'],
  'Finances':['Épargne','Impôts','Frais bancaires','Crédits'],
  'Divers':['Cadeaux','Imprévus','Retrait d\'espèces','Non classé']
 };

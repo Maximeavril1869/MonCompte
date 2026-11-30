@@ -64,7 +64,7 @@ Contenu de l'état `S` :
 | `lastExport` | Date de la dernière sauvegarde |
 | `bk` | État du rappel de sauvegarde : `since` (date de la première modification non sauvegardée), `snooze` (rappel reporté jusqu'à), `every` (délai en jours : 0, 3, 7, 14 ou 30 ; 7 par défaut) |
 
-Catégories (constante `CATS`) : Revenus, Logement, Voiture, Alimentation, Santé, Animaux, Loisirs, Finances, Divers, chacune avec ses sous-catégories. Les restaurants et bars sont volontairement dans Loisirs.
+Catégories (constante `CATS`) : Revenus, Logement, Voiture, Alimentation, Santé, Animaux, Loisirs, Musique (Instruments, Accessoires, Matériel ; v78), Finances, Divers, chacune avec ses sous-catégories. Les restaurants et bars sont volontairement dans Loisirs.
 
 **Tiers** : toujours en majuscules (`upP`), à la saisie et à l'import ; `migrate()` met en majuscules ceux déjà présents (lignes, récurrences, paiements, règles) et, si quelque chose a changé (`payFixed`), l'app enregistre une fois au démarrage. Le **libellé** est le texte de la banque à l'import (sert aux règles et aux doublons) ; en saisie manuelle il est facultatif et prend le tiers s'il est vide.
 

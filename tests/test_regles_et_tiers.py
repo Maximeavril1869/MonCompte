@@ -40,6 +40,8 @@ def test_categorie_et_migration(browser):
     check('le tiers d’une règle passe aussi en majuscules', s['rules'][0]['payee'] == 'LECLERC PET', s['rules'])
     stocke = json.loads(pg.evaluate("(k) => localStorage.getItem(k)", T.KEY))
     check('la migration est enregistrée au démarrage', sorted({t['payee'] for t in stocke['tx']}) == ['LA MIE', 'LECLERC'])
+    check('la catégorie Musique existe : Instruments, Accessoires, Matériel', pg.evaluate("() => JSON.stringify(CATS['Musique'])") == '["Instruments","Accessoires","Matériel"]')
+    check('Musique est proposée dans le formulaire d’une ligne et en ordre personnalisé', 'Musique' in pg.evaluate("() => { openTx(null); return $('f_cat').innerText; }") and 'Musique' in pg.evaluate("() => { S.catOrder = ['Divers']; return catKeys(); }"))
     check('Animaux est proposée dans le formulaire d’une ligne', 'Animaux' in pg.evaluate("() => { openTx(null); return $('f_cat').innerText; }"))
     check('aucune erreur JavaScript', not pg.errors, pg.errors)
 

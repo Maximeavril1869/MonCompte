@@ -3,6 +3,12 @@
 Journal des opérations réalisées sur le projet, à relire pour savoir où il en est.
 Les entrées les plus récentes sont en haut. À chaque intervention, ajouter une entrée datée.
 
+## 2026-11-30 (suite 6) — 78 : catégorie Musique
+
+- Demande : ajouter la catégorie « Musique » avec les sous-catégories Instruments, Accessoires, Matériel.
+- Fait : `CATS['Musique']` (placée avant Finances). Proposée partout (formulaires, règles, budgets, récurrences, tri manuel) ; pour qui a déjà choisi un ordre des catégories, elle s'ajoute à la fin et se déplace avec les flèches. Aucune donnée existante modifiée. Version 78, `sw.js` en `compte-v78`.
+- Tests : 2 vérifications ajoutées à `test_regles_et_tiers.py` ; toute la batterie passe.
+
 ## 2026-11-30 (suite 5) — 77 : menu Tiers (fusion et renommage)
 
 - Demande : un menu avec les tiers, pour les sélectionner et les fusionner si besoin.
