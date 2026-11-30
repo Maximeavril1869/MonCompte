@@ -3,6 +3,12 @@
 Journal des opérations réalisées sur le projet, à relire pour savoir où il en est.
 Les entrées les plus récentes sont en haut. À chaque intervention, ajouter une entrée datée.
 
+## 2026-11-30 (suite) — 73 : champ Tiers dans les récurrences
+
+- Constat : le formulaire de récurrence n'avait pas de champ Tiers (les lignes, paiements en plusieurs fois et règles l'avaient).
+- Fait : champ « Tiers (facultatif) » dans `openRec` / `saveRec` (`payee`, en majuscules, avec la liste de suggestions des tiers existants) ; affiché dans la liste des récurrences ; repris à la validation d'une échéance (déjà prévu côté `validate`) et lors du rapprochement d'une ligne importée avec une récurrence (le tiers de la récurrence est appliqué si la ligne n'en a pas).
+- Tests : nouveau `tests/test_tiers_recurrence.py` (7 vérifications). Service worker `compte-v73`, `APP_VERSION` 73.
+
 ## 2026-11-30 — 72 : tri manuel des comptes et des catégories (flèches)
 
 - Demande : trier à la main les comptes et les catégories, des flèches suffisent.

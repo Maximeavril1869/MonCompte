@@ -49,7 +49,7 @@ Contenu de l'état `S` :
 | `accounts` | Comptes : nom, type (`courant`, `livret`, `credit`, `differe`, `emprunt`), solde repère (`anchor`), inclusion dans le reste à vivre (`cash`), plafond, compte et jour de débit pour le différé |
 | `shown` | Comptes cochés dans la vue consolidée |
 | `tx` | Lignes réelles : date, libellé, montant, catégorie, sous-catégorie, tiers, compte, lien de virement, clé de récurrence |
-| `rec` | Récurrences : fréquence, jour, début/fin, montant (avec changements datés), compte, mot-clé CSV |
+| `rec` | Récurrences : libellé, tiers (`payee`, facultatif), fréquence, jour, début/fin, montant (avec changements datés), compte, mot-clé CSV |
 | `plans` | Paiements en plusieurs fois : liste d'échéances mensuelles |
 | `rules` | Règles de classement automatique (mot-clé, catégorie, sous-catégorie, tiers facultatif), **dans l'ordre de priorité** : la première qui correspond l'emporte |
 | `budgets` | Budgets par catégorie ou sous-catégorie |

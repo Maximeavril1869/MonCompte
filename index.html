@@ -136,7 +136,7 @@ const KEY='compte-salaire-v1';
 /* Épargne bloquée et Bien : comptent dans le patrimoine net seulement. Jamais dans le reste à vivre, le budget du jour, les soldes des comptes cochés ni « Sortir du découvert », et on n'y saisit pas de lignes : on met à jour leur valeur (solde de référence). */
 const ILLIQ={bloque:1,bien:1};
 const isLiquid=a=>!ILLIQ[a.type];
-const APP_VERSION='72';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
+const APP_VERSION='73';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
 const CATS={
  'Revenus':['Salaire','Primes','Remboursements','Intérêts','Autres revenus'],
  'Logement':['Loyer / crédit','Charges','Énergie','Internet / téléphone','Assurance habitation','Travaux / mobilier'],
@@ -357,7 +357,7 @@ function linkRec(tx){
    for(const d of occ(r,m)){
     const k=r.id+'|'+d;
     const diff=Math.abs(Math.round((new Date(tx.date+'T12:00:00')-new Date(d+'T12:00:00'))/86400000));
-    if(diff<=7&&!have.has(k)){tx.recKey=k;tx.cat=r.cat;tx.sub=r.sub;return;}
+    if(diff<=7&&!have.has(k)){tx.recKey=k;tx.cat=r.cat;tx.sub=r.sub;if(r.payee&&!tx.payee)tx.payee=r.payee;return;}
    }
   }
  }
@@ -771,7 +771,7 @@ function recHTML(){
  h+=`<div class="card"><b>À valider (${PERNAME[per]})</b>`;
  h+=due.length?due.map(x=>`<div class="row"><div class="d">${x.d.slice(8)}/${x.d.slice(5,7)}</div><div class="m"><div class="l">${esc(x.r.label)}</div><div class="s">${esc(x.r.cat)} › ${esc(x.r.sub)}</div></div><div class="a"><div class="${x.amount<0?'neg':'pos'}">${fmt(x.amount)}</div><div style="margin-top:4px"><button class="primary small" data-a="validate" data-k="${esc(x.k)}">Valider</button> <button class="ghost small" data-a="skip" data-k="${esc(x.k)}">Ignorer</button></div></div></div>`).join(''):'<p class="mut">Rien à valider.</p>';
  h+=`</div><div class="card"><b>Mes récurrences</b>`;
- h+=S.rec.length?S.rec.map(r=>`<div class="row" data-a="editrec" data-id="${esc(r.id)}"><div class="m"><div class="l">${esc(r.label)}</div><div class="s">${esc(freqText(r))} · ${esc(r.cat)} › ${esc(r.sub)}${S.accounts.length>1?' · '+esc(accName(r.acc)):''}</div></div><div class="a ${amountAt(r,today())<0?'neg':'pos'}">${fmt(amountAt(r,today()))}</div></div>`).join(''):'<p class="mut">Aucune récurrence.</p>';
+ h+=S.rec.length?S.rec.map(r=>`<div class="row" data-a="editrec" data-id="${esc(r.id)}"><div class="m"><div class="l">${esc(r.label)}</div><div class="s">${r.payee?esc(r.payee)+' · ':''}${esc(freqText(r))} · ${esc(r.cat)} › ${esc(r.sub)}${S.accounts.length>1?' · '+esc(accName(r.acc)):''}</div></div><div class="a ${amountAt(r,today())<0?'neg':'pos'}">${fmt(amountAt(r,today()))}</div></div>`).join(''):'<p class="mut">Aucune récurrence.</p>';
  h+=`</div><div class="card"><b>Paiements en plusieurs fois</b>${planRowsHTML()}</div>${paieEntryHTML()}<div class="btns"><button class="primary" data-a="newrec">Ajouter une récurrence</button><button class="primary" data-a="newplan">Paiement en plusieurs fois</button></div>`;
  return h;
 }
@@ -1647,6 +1647,7 @@ function openRec(id){
  txCtx={rid:r?r.id:null,cur:curAmt};
  openModal(`<h3>${r?'Modifier la récurrence':'Nouvelle récurrence'}</h3>
  <label>Libellé<input id="r_lab" value="${esc(d.label)}"></label>
+ <label>Tiers (facultatif)<input id="r_pay" list="paylist" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase" value="${esc(d.payee||'')}"><datalist id="paylist">${payOpts()}</datalist></label>
  ${accSelect('r_acc',d.acc||defAcc())}
  ${S.accounts.some(a=>a.type==='emprunt'||a.type==='credit')?`<label>Rembourse l'emprunt ou la carte (facultatif)<select id="r_loan"><option value="">— aucun —</option>${S.accounts.filter(a=>a.type==='emprunt'||a.type==='credit').map(a=>`<option value="${esc(a.id)}" ${d.loan===a.id?'selected':''}>${esc(accName(a.id))}</option>`).join('')}</select></label>`:''}
  <div class="seg"><label><input type="radio" name="rty" value="dep" ${dep?'checked':''}>Dépense</label><label><input type="radio" name="rty" value="rec" ${dep?'':'checked'}>Recette</label></div>
@@ -1684,7 +1685,7 @@ function saveRec(){
  const freq=$('r_freq').value;
  const newAmt=Math.round((ty==='dep'?-a:a)*100)/100;
  const old=txCtx.rid?S.rec.find(x=>x.id===txCtx.rid):null;
- const r={id:txCtx.rid||uid(),label,amount:newAmt,acc:$('r_acc')?$('r_acc').value:(old?old.acc:defAcc()),loan:$('r_loan')?$('r_loan').value:(old&&old.loan||''),cat:$('r_cat').value,sub:$('r_sub').value,freq,day:parseInt($('r_day').value)||parseInt(start.slice(8)),every:Math.max(1,parseInt($('r_every').value)||1),start,end:$('r_end').value||'',match:$('r_match').value.trim()};
+ const r={id:txCtx.rid||uid(),label,payee:upP($('r_pay').value),amount:newAmt,acc:$('r_acc')?$('r_acc').value:(old?old.acc:defAcc()),loan:$('r_loan')?$('r_loan').value:(old&&old.loan||''),cat:$('r_cat').value,sub:$('r_sub').value,freq,day:parseInt($('r_day').value)||parseInt(start.slice(8)),every:Math.max(1,parseInt($('r_every').value)||1),start,end:$('r_end').value||'',match:$('r_match').value.trim()};
  if(freq==='monthly'&&!$('r_day').value)r.day=parseInt(start.slice(8));
  if(old&&old.hist)r.hist=old.hist;
  if(old&&Math.abs(newAmt-txCtx.cur)>0.004){
