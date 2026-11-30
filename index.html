@@ -136,7 +136,7 @@ const KEY='compte-salaire-v1';
 /* Épargne bloquée et Bien : comptent dans le patrimoine net seulement. Jamais dans le reste à vivre, le budget du jour, les soldes des comptes cochés ni « Sortir du découvert », et on n'y saisit pas de lignes : on met à jour leur valeur (solde de référence). */
 const ILLIQ={bloque:1,bien:1};
 const isLiquid=a=>!ILLIQ[a.type];
-const APP_VERSION='71';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
+const APP_VERSION='72';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
 const CATS={
  'Revenus':['Salaire','Primes','Remboursements','Intérêts','Autres revenus'],
  'Logement':['Loyer / crédit','Charges','Énergie','Internet / téléphone','Assurance habitation','Travaux / mobilier'],
@@ -149,7 +149,7 @@ const CATS={
  'Divers':['Cadeaux','Imprévus','Retrait d\'espèces','Non classé']
 };
 const RK='Loisirs|Restaurants / bars';
-const defaultState=()=>({v:2,accounts:[{id:'a1',name:'Compte salaire',type:'courant',opening:0,cash:true}],shown:['a1'],tx:[],rec:[],plans:[],rules:[],budgets:{},payDates:{},csvMaps:{},skips:[],paie:{lines:[],slips:{},skips:[]},lastExport:null,bk:{since:null,snooze:null,every:7}});
+const defaultState=()=>({v:2,accounts:[{id:'a1',name:'Compte salaire',type:'courant',opening:0,cash:true}],shown:['a1'],tx:[],rec:[],plans:[],rules:[],budgets:{},catOrder:[],payDates:{},csvMaps:{},skips:[],paie:{lines:[],slips:{},skips:[]},lastExport:null,bk:{since:null,snooze:null,every:7}});
 /* Rappel de sauvegarde (partagé entre appareils, clé « bk » de la ligne meta) : since = date de la première modification non sauvegardée,
    snooze = rappel reporté jusqu'à cette date, every = délai en jours (0 = jamais). Le rappel n'apparaît que s'il y a des modifications non sauvegardées. */
 const BK_EVERY=[0,3,7,14,30],BK_DEFAULT=7;
@@ -456,7 +456,9 @@ const monthNav=()=>{
  const R=range(),t=today(),here=t>=R.from&&t<=R.to;
  return `<div class="pseg">${[['day','Jour'],['week','Semaine'],['month','Mois'],['year','Année']].map(([k,l])=>`<button data-a="per" data-p="${k}" class="${per===k?'on':''}">${l}</button>`).join('')}</div><div class="mnav"><button data-a="prev">‹</button><div style="text-align:center"><b>${esc(periodLabel())}</b>${here?'':'<div><button class="ghost small" style="width:auto;height:auto;padding:4px 10px;font-size:13px" data-a="gotoday">Aujourd\'hui</button></div>'}</div><button data-a="next">›</button></div>`;
 };
-const catOptions=sel=>Object.keys(CATS).map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('');
+/* Ordre des catégories : celui choisi dans Réglages (S.catOrder, synchronisé) ; les catégories absentes de la liste suivent dans l'ordre d'origine */
+const catKeys=()=>{const o=Array.isArray(S.catOrder)?S.catOrder:[],base=Object.keys(CATS);return o.filter((c,i)=>CATS[c]&&o.indexOf(c)===i).concat(base.filter(c=>!o.includes(c)));};
+const catOptions=sel=>catKeys().map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('');
 const subOptions=(cat,sel)=>(CATS[cat]||[]).map(s=>`<option ${s===sel?'selected':''}>${esc(s)}</option>`).join('');
 /* Accueil, Lignes et Récurrent : choix des comptes dans une carte repliable, la même partout (état ouvert / replié propre à l'appareil, FOLD). */
 function accFoldHTML(){
@@ -718,7 +720,7 @@ function listHTML(){
 }
 function refreshList(){const l=$('list');if(l)l.innerHTML=listHTML();const c=$('selctl');if(c)c.innerHTML=selCtl();}
 function linesHTML(){
- const cats=Object.keys(CATS).concat(['Virement']).map(c=>`<option ${c===fcat?'selected':''}>${esc(c)}</option>`).join('');
+ const cats=catKeys().concat(['Virement']).map(c=>`<option ${c===fcat?'selected':''}>${esc(c)}</option>`).join('');
  return `${accFoldHTML()}${monthNav()}<input id="s" type="search" placeholder="Rechercher (libellé, tiers, catégorie…)" value="${esc(search)}">
  <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><select id="fcat" style="margin:0"><option value="">Toutes catégories</option>${cats}</select><label style="display:flex;align-items:center;gap:6px;white-space:nowrap;margin:0;color:var(--tx)"><input type="checkbox" id="funcl" ${funcl?'checked':''} style="width:20px;height:20px;margin:0;padding:0">Non classées</label></div>
  <div class="btns" id="selctl" style="margin-bottom:10px">${selCtl()}</div>
@@ -850,22 +852,44 @@ function moveRule(kw,dir){
  if(i<0||j<0||j>=S.rules.length)return;
  const x=S.rules[i];S.rules[i]=S.rules[j];S.rules[j]=x;save();render();
 }
+function moveCat(c,dir){
+ const k=catKeys(),i=k.indexOf(c),j=i+dir;
+ if(i<0||j<0||j>=k.length)return;
+ const x=k[i];k[i]=k[j];k[j]=x;S.catOrder=k;save();render();
+}
+function moveAcc(id,dir){
+ const i=S.accounts.findIndex(a=>a.id===id);if(i<0)return;
+ const g=S.accounts[i].group||'';let j=i+dir;
+ while(j>=0&&j<S.accounts.length&&(S.accounts[j].group||'')!==g)j+=dir;
+ if(j<0||j>=S.accounts.length)return;
+ const x=S.accounts[i];S.accounts[i]=S.accounts[j];S.accounts[j]=x;save();render();
+}
 /* Menus repliables de Réglages : l'état (ouvert / replié) est propre à l'appareil, hors des données synchronisées */
 const FOLD_KEY='compte-replis';
 let FOLD={};try{FOLD=JSON.parse(localStorage.getItem(FOLD_KEY))||{};}catch(e){FOLD={};}
 const foldOpen=(k,def)=>Object.prototype.hasOwnProperty.call(FOLD,k)?!!FOLD[k]:def;
 const foldCard=(k,title,body,def)=>`<details class="card fold" data-fold="${esc(k)}"${foldOpen(k,def)?' open':''}><summary><b>${title}</b></summary>${body}</details>`;
 document.addEventListener('toggle',e=>{const d=e.target;if(!d||!d.dataset||!d.dataset.fold)return;if(FOLD[d.dataset.fold]===d.open)return;FOLD[d.dataset.fold]=d.open;try{localStorage.setItem(FOLD_KEY,JSON.stringify(FOLD));}catch(x){}},true);
+function accArrows(a){
+ const g=a.group||'',m=S.accounts.filter(x=>(x.group||'')===g),i=m.indexOf(a);
+ if(m.length<2)return '';
+ return `<div style="display:flex;gap:6px;margin-left:8px"><button class="ghost small" data-a="accup" data-id="${esc(a.id)}" aria-label="Monter" ${i===0?'disabled':''}>▲</button><button class="ghost small" data-a="accdown" data-id="${esc(a.id)}" aria-label="Descendre" ${i===m.length-1?'disabled':''}>▼</button></div>`;
+}
+function catRows(){
+ const k=catKeys();
+ return k.map((c,i)=>`<div class="row"><div class="m"><div class="l">${esc(c)}</div></div><div style="display:flex;gap:6px"><button class="ghost small" data-a="catup" data-cat="${esc(c)}" aria-label="Monter" ${i===0?'disabled':''}>▲</button><button class="ghost small" data-a="catdown" data-cat="${esc(c)}" aria-label="Descendre" ${i===k.length-1?'disabled':''}>▼</button></div></div>`).join('');
+}
 function setHTML(){
- const budOpts=Object.keys(CATS).filter(c=>c!=='Revenus').map(c=>`<option value="${esc(c)}">${esc(c)} (toute la catégorie)</option>`+CATS[c].map(s=>`<option value="${esc(c+'|'+s)}">${esc(c)} › ${esc(s)}</option>`).join('')).join('');
+ const budOpts=catKeys().filter(c=>c!=='Revenus').map(c=>`<option value="${esc(c)}">${esc(c)} (toute la catégorie)</option>`+CATS[c].map(s=>`<option value="${esc(c+'|'+s)}">${esc(c)} › ${esc(s)}</option>`).join('')).join('');
  const buds=Object.keys(S.budgets).map(k=>`<div class="row"><div class="m">${esc(k.replace('|',' › '))}</div><div>${fmt(S.budgets[k])}</div><button class="ghost small" data-a="delbudget" data-key="${esc(k)}">Retirer</button></div>`).join('')||'<p class="mut">Aucun budget.</p>';
  const rules=S.rules.map((r,i)=>`<div class="row" data-a="editrule" data-kw="${esc(r.kw)}"><div class="m"><div class="l">${esc(r.kw)}</div><div class="s">${esc(r.cat)} › ${esc(r.sub)}${r.payee?' · '+esc(r.payee):''}</div></div><div style="display:flex;gap:6px"><button class="ghost small" data-a="ruleup" data-kw="${esc(r.kw)}" aria-label="Monter" ${i===0?'disabled':''}>▲</button><button class="ghost small" data-a="ruledown" data-kw="${esc(r.kw)}" aria-label="Descendre" ${i===S.rules.length-1?'disabled':''}>▼</button></div></div>`).join('')||'<p class="mut">Aucune règle. Ajoute-en une, ou elles se créent quand tu corriges une catégorie.</p>';
- const accRow=a=>`<div class="row" data-a="editacc" data-id="${esc(a.id)}"><div class="m"><div class="l">${esc(a.name)}</div><div class="s">${esc(ACC_TYPES[a.type]||a.type)}${ILLIQ[a.type]?(a.anchor?' · valeur estimée au '+a.anchor.date.split('-').reverse().join('/'):' · valeur à saisir')+' · patrimoine seulement':(a.cash?'':' · hors reste à vivre')}${a.type==='differe'&&a.debitAcc?' · prélevée sur '+esc(accName(a.debitAcc))+' le '+a.debitDay+' · en attente '+fmt(Math.max(0,-accBalance(a.id,today()))):''}${a.type==='courant'&&a.od?' · découvert autorisé '+fmt(a.od):''}${a.type==='credit'?(()=>{const c=creditInfo(a);return ' · plafond '+fmt(c.lim)+' · dû '+fmt(c.due)+' · disponible '+fmt(c.avail);})():''}</div></div><div class="a ${accBalance(a.id)<0?'neg':''}">${fmt(accBalance(a.id))}</div></div>`;
+ const accRow=a=>`<div class="row" data-a="editacc" data-id="${esc(a.id)}"><div class="m"><div class="l">${esc(a.name)}</div><div class="s">${esc(ACC_TYPES[a.type]||a.type)}${ILLIQ[a.type]?(a.anchor?' · valeur estimée au '+a.anchor.date.split('-').reverse().join('/'):' · valeur à saisir')+' · patrimoine seulement':(a.cash?'':' · hors reste à vivre')}${a.type==='differe'&&a.debitAcc?' · prélevée sur '+esc(accName(a.debitAcc))+' le '+a.debitDay+' · en attente '+fmt(Math.max(0,-accBalance(a.id,today()))):''}${a.type==='courant'&&a.od?' · découvert autorisé '+fmt(a.od):''}${a.type==='credit'?(()=>{const c=creditInfo(a);return ' · plafond '+fmt(c.lim)+' · dû '+fmt(c.due)+' · disponible '+fmt(c.avail);})():''}</div></div><div class="a ${accBalance(a.id)<0?'neg':''}">${fmt(accBalance(a.id))}</div>${accArrows(a)}</div>`;
 const grp=[];S.accounts.forEach(a=>{const g=a.group||'';let e=grp.find(x=>x.g===g);if(!e){e={g,l:[]};grp.push(e);}e.l.push(a);});
  const multi=grp.length>1||(grp[0]&&grp[0].g);
  const accs=grp.map(e=>multi?`<details class="fold grp" data-fold="${esc('g:'+e.g)}"${foldOpen('g:'+e.g,false)?' open':''}><summary><b>${esc(e.g||'Sans organisme')}</b><span class="s">${fmt(e.l.reduce((t,a)=>t+accBalance(a.id),0))}</span></summary>${e.l.map(accRow).join('')}</details>`:e.l.map(accRow).join('')).join('');
  return `<h2>Réglages</h2>
- ${foldCard('comptes','Comptes',`<p class="s" style="margin-top:2px">Touche un compte pour le modifier ou caler son solde sur celui de ta banque.</p>${accs}<div style="margin-top:10px"><button class="primary" data-a="newacc">Ajouter un compte</button></div>`,false)}
+ ${foldCard('comptes','Comptes',`<p class="s" style="margin-top:2px">Touche un compte pour le modifier ou caler son solde sur celui de ta banque. Les flèches changent l'ordre des comptes (au sein d'un même organisme).</p>${accs}<div style="margin-top:10px"><button class="primary" data-a="newacc">Ajouter un compte</button></div>`,false)}
+ ${foldCard('categories','Ordre des catégories',`<p class="s" style="margin-top:2px">Les flèches changent l'ordre des catégories dans les listes de choix (saisie, filtres, budgets).</p>${catRows()}`,false)}
  ${foldCard('budgets','Budgets mensuels',`${buds}<div style="margin-top:10px"><label>Catégorie<select id="b_key">${budOpts}</select></label><label>Plafond par mois (€)<input id="b_amt" inputmode="decimal"></label><button class="primary" data-a="addbudget">Ajouter</button></div>`,false)}
  ${foldCard('paie','Jours de paie',`<p class="s" style="margin-top:2px">Le budget du jour se calcule de paie à paie. Règle : 2 jours ouvrés avant le dernier jour ouvré du mois (décembre : 7 jours plus tôt). Touche un mois pour changer sa date ; une période va du jour de paie à la veille du suivant.</p>${payRowsHTML()}`,false)}
  ${foldCard('regles','Règles de classement automatique',`<p class="s" style="margin-top:2px">Une ligne dont le libellé ou le tiers contient le mot-clé est classée dans la catégorie de la règle. <b>La première règle de la liste qui correspond l'emporte</b> : mets les mots-clés précis (« LECLERC PET ») au-dessus des généraux (« LECLERC »). Touche une règle pour la modifier.</p>${rules}<div style="margin-top:10px"><button class="primary" data-a="newrule">Ajouter une règle</button></div>`,false)}
@@ -1832,6 +1856,10 @@ function act(a,ds,el){
  else if(a==='rulenoapply'){closeModal();render();}
  else if(a==='ruleup')moveRule(ds.kw,-1);
  else if(a==='ruledown')moveRule(ds.kw,1);
+ else if(a==='accup')moveAcc(ds.id,-1);
+ else if(a==='accdown')moveAcc(ds.id,1);
+ else if(a==='catup')moveCat(ds.cat,-1);
+ else if(a==='catdown')moveCat(ds.cat,1);
  else if(a==='delrule'){if(confirm('Supprimer cette règle ? Les lignes déjà classées ne changent pas.')){S.rules=S.rules.filter(r=>r.kw!==ds.kw);save();closeModal();render();}}
  else if(a==='delbudget'){delete S.budgets[ds.key];save();render();}
  else if(a==='addbudget'){const v=parseAmount($('b_amt').value);if(!(v>0)){alert('Montant invalide.');return;}S.budgets[$('b_key').value]=v;save();render();}
@@ -1884,7 +1912,7 @@ const SYNC_KEY='sb_publishable_rHeMIa4CSjCjZXpAI-0tTQ_QC1O06Ng';   // clé publi
 const SYNC_APP='suivi';
 const SYNC_SESSION_KEY='compte-sync-session',SYNC_META_KEY='compte-sync-meta',SYNC_CLE_KEY='compte-sync-cle',SYNC_LOST_KEY='compte-sync-conflits';
 const SYNC_POLL_MS=5000,SYNC_PBKDF2=600000,SYNC_MIN_PHRASE=12;
-const SYNC_META_FIELDS=['v','accounts','rec','plans','rules','budgets','payDates','csvMaps','skips','paie','lastExport','bk'];
+const SYNC_META_FIELDS=['v','accounts','rec','plans','rules','budgets','catOrder','payDates','csvMaps','skips','paie','lastExport','bk'];
 let syncSession=null,syncKey=null,syncKeyMode=null,syncMeta={since:null,synced:{},done:false};
 let syncState={status:'start',last:null,msg:''},syncBusy=false,syncAgain=false,syncTimer=null,syncRefreshing=null,syncUiPending=false,syncCache={raw:undefined,out:null},syncMetaText='';
 const SYNC_ENC=new TextEncoder(),SYNC_DEC=new TextDecoder();

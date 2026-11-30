@@ -3,6 +3,14 @@
 Journal des opérations réalisées sur le projet, à relire pour savoir où il en est.
 Les entrées les plus récentes sont en haut. À chaque intervention, ajouter une entrée datée.
 
+## 2026-11-30 — 72 : tri manuel des comptes et des catégories (flèches)
+
+- Demande : trier à la main les comptes et les catégories, des flèches suffisent.
+- Comptes : flèches ▲▼ sur chaque compte de Réglages › Comptes ; le déplacement se fait au sein du même organisme (un compte ne change pas de banque). Un compte seul dans son organisme n'a pas de flèches. L'ordre est celui de `S.accounts` : il s'applique donc aussi aux puces de comptes des autres vues, et se synchronise déjà avec `accounts`.
+- Catégories : nouvelle carte repliable Réglages › « Ordre des catégories » (▲▼), ordre enregistré dans `S.catOrder` (ajouté aux champs synchronisés). Il s'applique aux listes de choix (saisie, filtre des lignes, règles, récurrences, paiements, budgets). « Virement » reste en dernier dans le filtre. Les catégories absentes de la liste (ajout futur) suivent dans l'ordre d'origine ; une liste abîmée est nettoyée.
+- Non fait (à demander si besoin) : ordre des organismes entre eux (suit le premier compte de chacun), ordre des sous-catégories.
+- Tests : nouveau `tests/test_tri_manuel.py` (20 vérifications) ; `test_replis` adapté (8 cartes). Toute la batterie passe. Service worker `compte-v72`, `APP_VERSION` 72.
+
 ## 2026-11-29 — 71 : nouvelle identité visuelle « Contraste sombre » (mode sombre)
 
 - Palette F : fond #000000, surfaces #1C1C1E / #2C2C2E, bordures #38383A, texte #FFFFFF, texte secondaire #9A9A9F, accent #FFD400.

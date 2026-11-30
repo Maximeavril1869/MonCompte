@@ -54,6 +54,7 @@ Contenu de l'état `S` :
 | `rules` | Règles de classement automatique (mot-clé, catégorie, sous-catégorie, tiers facultatif), **dans l'ordre de priorité** : la première qui correspond l'emporte |
 | `budgets` | Budgets par catégorie ou sous-catégorie |
 | `accounts[].od`, `payLim`, `payDays`, `wdLim`, `wdDays` | Compte courant : autorisation de découvert, plafond de paiement par carte (et sa fenêtre glissante en jours, 30 par défaut), plafond de retrait (7 jours par défaut) ; absents = non suivis |
+| `catOrder` | Ordre des catégories choisi dans Réglages (liste de noms, synchronisée) ; lu par `catKeys()`, qui ignore les noms inconnus et ajoute les catégories manquantes à la fin |
 | `payDates` | Dates de paie modifiées à la main, `{'AAAA-MM': 'AAAA-MM-JJ'}` ; absent = règle (voir « Budget du jour ») |
 | `csvMaps` | Correspondance de colonnes mémorisée par format de CSV |
 | `skips` | Échéances ignorées |
@@ -175,6 +176,12 @@ Règles à tenir pour qu'aucune vue ni fenêtre ne dépasse l'écran (vérifié 
 - Les fenêtres (`.sheet`) ont `overflow-x:hidden` et leurs `label` `min-width:0` ; les champs date sont en `appearance:none` (Safari iOS).
 - Les libellés de liste (`.row .l`) sont volontairement coupés par « … » (`text-overflow:ellipsis`) ; la bannière « Hors ligne » passe à la ligne au lieu d'être tronquée.
 - Un débordement de la page élargit toute la page (et les fenêtres avec elle) : le moindre élément trop large casse donc tous les écrans.
+
+## Tri manuel (comptes et catégories)
+
+- Comptes : `moveAcc(id, ±1)` échange le compte avec son voisin du même organisme (`group`) dans `S.accounts` ; boutons ▲▼ (`accArrows`) dans chaque ligne de Réglages › Comptes.
+- Catégories : `CATS` reste la liste d'origine ; `catKeys()` renvoie les catégories dans l'ordre de `S.catOrder`. `moveCat(nom, ±1)` modifie `S.catOrder`. Carte « Ordre des catégories » (`catRows`). Tous les menus de catégories passent par `catKeys()`.
+- Tests : `tests/test_tri_manuel.py`.
 
 ## Menus repliables de Réglages
 
