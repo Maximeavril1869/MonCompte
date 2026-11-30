@@ -136,7 +136,7 @@ const KEY='compte-salaire-v1';
 /* Épargne bloquée et Bien : comptent dans le patrimoine net seulement. Jamais dans le reste à vivre, le budget du jour, les soldes des comptes cochés ni « Sortir du découvert », et on n'y saisit pas de lignes : on met à jour leur valeur (solde de référence). */
 const ILLIQ={bloque:1,bien:1};
 const isLiquid=a=>!ILLIQ[a.type];
-const APP_VERSION='76';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
+const APP_VERSION='77';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
 const CATS={
  'Revenus':['Salaire','Primes','Remboursements','Intérêts','Autres revenus'],
  'Logement':['Loyer / crédit','Charges','Énergie','Internet / téléphone','Assurance habitation','Travaux / mobilier'],
@@ -710,6 +710,41 @@ function filteredTx(){
  if(sortK==='date')return{items:sortDesc?items.slice().reverse():items,active};
  return{items:sortTx(items),active};
 }
+/* ---------- tiers : liste, sélection, fusion (Réglages › Tiers) ---------- */
+let paySel=new Set(),payQ='';
+function payStats(){
+ const m={},add=(p,k)=>{if(!p)return;(m[p]=m[p]||{n:p,tx:0,rec:0,plans:0,rules:0})[k]++;};
+ S.tx.forEach(t=>add(t.payee,'tx'));S.rec.forEach(r=>add(r.payee,'rec'));S.plans.forEach(x=>add(x.payee,'plans'));S.rules.forEach(r=>add(r.payee,'rules'));
+ return Object.values(m).sort((a,b)=>a.n.localeCompare(b.n,'fr'));
+}
+function tiersBodyHTML(){
+ const all=payStats(),q=norm(payQ),list=q?all.filter(x=>norm(x.n).includes(q)):all;
+ paySel=new Set([...paySel].filter(n=>all.some(x=>x.n===n)));
+ const rows=list.map(x=>{const d=[x.tx?x.tx+' ligne(s)':'',x.rec?x.rec+' récurrence(s)':'',x.plans?x.plans+' paiement(s)':'',x.rules?x.rules+' règle(s)':''].filter(Boolean).join(' · ');
+  return `<label class="row" style="display:flex;gap:10px;align-items:center;color:var(--tx)"><input type="checkbox" data-pay="${esc(x.n)}" ${paySel.has(x.n)?'checked':''} style="width:22px;height:22px;margin:0;flex:none"><div class="m"><div class="l">${esc(x.n)}</div><div class="s">${esc(d)}</div></div></label>`;}).join('');
+ return `<p class="s" style="margin-top:2px">${all.length} tiers. Coche ceux qui désignent la même chose (ex. LECLERC et E.LECLERC), puis fusionne : toutes les lignes, récurrences, paiements et règles prennent le nom choisi. Une seule case cochée = renommer.</p>
+ <input id="pay_q" type="search" placeholder="Rechercher un tiers" value="${esc(payQ)}">
+ <div class="btns" style="margin-bottom:6px"><button class="primary small" data-a="paymerge" ${paySel.size?'':'disabled'}>${paySel.size>1?'Fusionner':'Renommer'} (${paySel.size})</button><button class="ghost small" data-a="payclear" ${paySel.size?'':'disabled'}>Tout décocher</button></div>
+ ${rows||'<p class="mut">Aucun tiers.</p>'}`;
+}
+function refreshTiers(){const b=$('tiers-box');if(b){b.innerHTML=tiersBodyHTML();const q=$('pay_q');if(q&&document.activeElement===document.body&&payQ){q.focus();}}}
+function payUsage(n){return S.tx.filter(t=>t.payee===n).length;}
+function openPayMerge(){
+ const names=[...paySel];if(!names.length)return;
+ const best=names.slice().sort((a,b)=>payUsage(b)-payUsage(a))[0];
+ openModal(`<h3>${names.length>1?'Fusionner '+names.length+' tiers':'Renommer le tiers'}</h3>
+ <p class="s" style="margin-top:0">${names.map(esc).join(' · ')}</p>
+ <label>Nom conservé<input id="pay_to" list="paymergelist" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase" value="${esc(best)}"><datalist id="paymergelist">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>
+ <p class="s">Choisis un des noms de la liste ou tape-en un nouveau. Les noms en majuscules ne font qu'un.</p>
+ <div class="btns"><button class="ghost" data-a="closem">Annuler</button><button class="primary" data-a="dopaymerge">Fusionner</button></div>`);
+}
+function doPayMerge(){
+ const to=upP($('pay_to').value);if(!to){alert('Donne le nom à conserver.');return;}
+ const from=new Set([...paySel]);let n=0;
+ [S.tx,S.rec,S.plans,S.rules].forEach(l=>l.forEach(x=>{if(x.payee&&from.has(x.payee)&&x.payee!==to){x.payee=to;n++;}}));
+ paySel=new Set([to]);save();closeModal();render();
+ alert(n?n+' élément(s) mis à jour : tout est maintenant « '+to+' ».':'Rien à changer.');
+}
 const SORTS={date:'Date',label:'Libellé',payee:'Tiers',cat:'Catégorie',amount:'Montant',st:'Relevé'};
 function sortTx(items){   // tri hors date : ordre stable, la date départage
  const key=t=>sortK==='label'?norm(t.label):sortK==='payee'?norm(t.payee||''):sortK==='cat'?norm(t.cat+' '+t.sub):sortK==='amount'?t.amount:sortK==='st'?(t.st&&stById(t.st)?(stById(t.st).end||'')+String(stById(t.st).num).padStart(6,'0'):''):0;
@@ -1038,6 +1073,7 @@ const grp=[];S.accounts.forEach(a=>{const g=a.group||'';let e=grp.find(x=>x.g===
  ${foldCard('categories','Ordre des catégories',`<p class="s" style="margin-top:2px">Les flèches changent l'ordre des catégories dans les listes de choix (saisie, filtres, budgets).</p>${catRows()}`,false)}
  ${foldCard('budgets','Budgets mensuels',`${buds}<div style="margin-top:10px"><label>Catégorie<select id="b_key">${budOpts}</select></label><label>Plafond par mois (€)<input id="b_amt" inputmode="decimal"></label><button class="primary" data-a="addbudget">Ajouter</button></div>`,false)}
  ${foldCard('paie','Jours de paie',`<p class="s" style="margin-top:2px">Le budget du jour se calcule de paie à paie. Règle : 2 jours ouvrés avant le dernier jour ouvré du mois (décembre : 7 jours plus tôt). Touche un mois pour changer sa date ; une période va du jour de paie à la veille du suivant.</p>${payRowsHTML()}`,false)}
+ ${foldCard('tiers','Tiers (fusionner, renommer)','<div id="tiers-box">'+tiersBodyHTML()+'</div>',false)}
  ${foldCard('regles','Règles de classement automatique',`<p class="s" style="margin-top:2px">Une ligne dont le libellé ou le tiers contient le mot-clé est classée dans la catégorie de la règle. <b>La première règle de la liste qui correspond l'emporte</b> : mets les mots-clés précis (« LECLERC PET ») au-dessus des généraux (« LECLERC »). Touche une règle pour la modifier.</p>${rules}<div style="margin-top:10px"><button class="primary" data-a="newrule">Ajouter une règle</button></div>`,false)}
  ${foldCard('sync','Synchronisation',`<div id="sync-box">${syncBoxHTML()}</div>`,false)}
  ${foldCard('sauvegarde','Sauvegarde',`<p class="s">${bkInfoHTML()} Stockage persistant : ${persisted===true?'oui':persisted===false?'non accordé':'inconnu'}.</p>
@@ -1984,6 +2020,9 @@ function act(a,ds,el){
  else if(a==='selall'){if(sel){const ids=filteredTx().items.filter(t=>!t.virtual).map(t=>t.id);if(ids.length&&ids.every(id=>sel.has(id)))sel=new Set();else sel=new Set(ids);refreshList();}}
  else if(a==='bulk')openBulk();
  else if(a==='selrec')recFromSel();
+ else if(a==='paymerge')openPayMerge();
+ else if(a==='dopaymerge')doPayMerge();
+ else if(a==='payclear'){paySel=new Set();refreshTiers();}
  else if(a==='sortdir'){sortDesc=!sortDesc;render();}
  else if(a==='alltx'){allTx=!allTx;pruneSel();render();}
  else if(a==='selstm')openStmPick();
@@ -2082,7 +2121,7 @@ function act(a,ds,el){
  else if(a==='wipe'){if(confirm('Effacer toutes les données ?')&&confirm('Dernière confirmation : action irréversible.')){S=defaultState();save();render();}}
 }
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el){if(el.tagName==='LABEL')return;act(el.dataset.a,el.dataset,el);}});
-document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('pa-a')){paLive(e.target);return;}if(e.target.classList&&e.target.classList.contains('pa-p')){paPeriod();return;}if(e.target.classList&&(e.target.classList.contains('pa-xa')||e.target.classList.contains('pa-xk')||e.target.classList.contains('pa-xr'))){paLive(null);return;}if(e.target.id==='s'){search=e.target.value;pruneSel();refreshList();}else if(e.target.id==='r_amt'){const w=$('r_fromw');if(w)w.style.display='block';fromInfo();}else if(e.target.id==='r_from')fromInfo();else if(e.target.id==='pl_amt'){const w=$('pl_fromw');if(w)w.style.display='block';}});
+document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('pa-a')){paLive(e.target);return;}if(e.target.classList&&e.target.classList.contains('pa-p')){paPeriod();return;}if(e.target.classList&&(e.target.classList.contains('pa-xa')||e.target.classList.contains('pa-xk')||e.target.classList.contains('pa-xr'))){paLive(null);return;}if(e.target.id==='pay_q'){payQ=e.target.value;const x=$('tiers-box');if(x){const keep=e.target.selectionStart;x.innerHTML=tiersBodyHTML();const q=$('pay_q');q.focus();q.setSelectionRange(keep,keep);}return;}if(e.target.id==='s'){search=e.target.value;pruneSel();refreshList();}else if(e.target.id==='r_amt'){const w=$('r_fromw');if(w)w.style.display='block';fromInfo();}else if(e.target.id==='r_from')fromInfo();else if(e.target.id==='pl_amt'){const w=$('pl_fromw');if(w)w.style.display='block';}});
 document.addEventListener('change',e=>{
  const t=e.target;
  if(t.id==='pl_mode')paModeUI();
@@ -2107,6 +2146,7 @@ document.addEventListener('change',e=>{
  else if(t.id==='bk_every'){S.bk.every=parseInt(t.value);S.bk.snooze=null;save(true);render();}
  else if(t.dataset&&t.dataset.imp){imp.map[t.dataset.imp]=parseInt(t.value);render();}
  else if(t.name==='mode'){imp.map.mode=t.value;render();}
+ else if(t.dataset&&t.dataset.pay!==undefined){if(t.checked)paySel.add(t.dataset.pay);else paySel.delete(t.dataset.pay);refreshTiers();}
  else if(t.id==='sortk'){sortK=t.value;sortDesc=(sortK==='date'||sortK==='amount');render();}
  else if(t.id==='fcat'){fcat=t.value;pruneSel();render();}
  else if(t.id==='funcl'){funcl=t.checked;pruneSel();render();}

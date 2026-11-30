@@ -122,6 +122,10 @@ Pour chaque compte courant ayant au moins un de ces réglages (fiche du compte),
 - **Prévision** : solde du jour + échéances à venir de la période (`dueRange`, y compris le prélèvement d'une carte à débit différé sur ce compte) ; la carte indique le solde le plus bas prévu, sa date, et « Dépassement prévu » s'il passe sous −découvert.
 - **Le découvert n'entre jamais** dans le budget du jour, le reste à vivre ni les totaux (choix de l'utilisateur : c'est une limite à ne pas atteindre).
 
+## Tiers : fusion et renommage (77)
+
+Réglages › Tiers (`tiersBodyHTML`, `payStats`) : liste des tiers présents dans `tx`, `rec`, `plans` et `rules` avec leur nombre d'usages, recherche (`payQ`) et sélection (`paySel`, état d'interface). `openPayMerge` / `doPayMerge` remplacent le `payee` de tous ces éléments par le nom choisi (`upP`) ; le nom proposé est le plus utilisé des cochés. Aucune donnée nouvelle : seul le champ `payee` existant change.
+
 ## Relevés et rapprochement (75)
 
 Pointage façon logiciel comptable : chaque ligne peut être rattachée à un **relevé** de la banque ; le contrôle compare le total rattaché aux soldes du relevé.

@@ -50,7 +50,7 @@ def test_depuis_lignes(browser):
     check('plus d’échéance à valider avant la dernière ligne', due == 0, due)
     check('message récapitulatif', msgs and '4 ligne(s) rattachée(s)' in msgs[0], msgs)
     check('la sélection est terminée', pg.evaluate("() => sel === null"))
-    check('version 76 affichée', pg.evaluate("() => APP_VERSION") == '76')
+    check('version 77 affichée', pg.evaluate("() => APP_VERSION") == '77')
     check('aucune erreur JavaScript', not pg.errors, pg.errors)
 
 

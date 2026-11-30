@@ -3,6 +3,13 @@
 Journal des opérations réalisées sur le projet, à relire pour savoir où il en est.
 Les entrées les plus récentes sont en haut. À chaque intervention, ajouter une entrée datée.
 
+## 2026-11-30 (suite 5) — 77 : menu Tiers (fusion et renommage)
+
+- Demande : un menu avec les tiers, pour les sélectionner et les fusionner si besoin.
+- Fait : Réglages › **Tiers** (menu repliable). Liste de tous les tiers avec leur usage (lignes, récurrences, paiements, règles), recherche, cases à cocher. « Fusionner (n) » ouvre une fenêtre : nom conservé proposé = le plus utilisé, au choix parmi les cochés ou un nouveau nom (mis en majuscules). Tous les `payee` des lignes, récurrences, paiements en plusieurs fois et règles sont remplacés. Une seule case cochée = « Renommer ». Tiers vides jamais touchés.
+- Pas de changement de format de données ; la synchronisation chiffrée emporte les changements comme toute modification. Version 77, `sw.js` en `compte-v77`.
+- Tests : nouveau `tests/test_tiers.py` (14 vérifications) ; `test_replis.py` mis à jour (neuf cartes) ; toute la batterie passe.
+
 ## 2026-11-30 (suite 4) — 76 : toutes les écritures et tri dans Lignes
 
 - Demande : modifier dans MonCompte plutôt que dans LecteurDocs ; afficher toutes les écritures et les trier pour la sélection multiple et la modification rapide.

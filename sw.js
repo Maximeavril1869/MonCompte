@@ -1,4 +1,4 @@
-const V = 'compte-v76';
+const V = 'compte-v77';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
