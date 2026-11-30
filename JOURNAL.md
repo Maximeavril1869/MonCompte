@@ -3,6 +3,14 @@
 Journal des opérations réalisées sur le projet, à relire pour savoir où il en est.
 Les entrées les plus récentes sont en haut. À chaque intervention, ajouter une entrée datée.
 
+## 2026-11-30 (suite 3) — 75 : relevés et rapprochement (pointage)
+
+- Demande : rattacher les opérations à un relevé comme dans un logiciel comptable, pour faciliter le contrôle. Choix de Maxime : import depuis LecteurDocs **et** saisie manuelle.
+- Fait : nouveau champ `S.stmts` (relevés : compte, numéro, du, au, solde de début, solde de fin) et `t.st` (id du relevé) sur les lignes. Vue **Relevés** (bouton dans Lignes) : un menu repliable par année, écart ou ✓ par relevé, fiche d'un relevé (soldes, calcul, « Voir les lignes », « Rattacher les lignes de la période »), saisie / modification / suppression à la main (numéro, dates et solde de début proposés d'après le relevé précédent). Bouton « Relevé » en sélection multiple (rattacher ou détacher). Filtre par relevé dans Lignes ; « relevé n » affiché sur chaque ligne rattachée.
+- Import : la colonne « Relevé » (LecteurDocs 1.7.0) est reconnue : relevés créés au besoin, lignes rattachées, doublons déjà présents rattachés aussi. Le fichier « relevés » de LecteurDocs (soldes) est reconnu à ses colonnes et complète les relevés (compte du fichier choisi, aucun doublon). Achats d'une carte à débit différé : rattachés au relevé du compte qui la paie.
+- Données existantes intactes (lignes non rattachées comme avant). `stmts` ajouté à la synchronisation chiffrée. Version 75, `sw.js` en `compte-v75`.
+- Tests : nouveau `tests/test_releves.py` (17 vérifications) ; sync, récurrence, replis, débordements, règles, rappel : tout passe.
+
 ## 2026-11-30 (suite 2) — 74 : créer une récurrence à partir de lignes cochées
 
 - Demande : sélectionner des lignes et les transformer en récurrence, même si montants et dates diffèrent. Choix de Maxime : la récurrence reprend l'écriture la plus récente, les autres sont des mises à jour à leur date.

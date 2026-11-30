@@ -136,7 +136,7 @@ const KEY='compte-salaire-v1';
 /* Épargne bloquée et Bien : comptent dans le patrimoine net seulement. Jamais dans le reste à vivre, le budget du jour, les soldes des comptes cochés ni « Sortir du découvert », et on n'y saisit pas de lignes : on met à jour leur valeur (solde de référence). */
 const ILLIQ={bloque:1,bien:1};
 const isLiquid=a=>!ILLIQ[a.type];
-const APP_VERSION='74';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
+const APP_VERSION='75';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
 const CATS={
  'Revenus':['Salaire','Primes','Remboursements','Intérêts','Autres revenus'],
  'Logement':['Loyer / crédit','Charges','Énergie','Internet / téléphone','Assurance habitation','Travaux / mobilier'],
@@ -149,7 +149,7 @@ const CATS={
  'Divers':['Cadeaux','Imprévus','Retrait d\'espèces','Non classé']
 };
 const RK='Loisirs|Restaurants / bars';
-const defaultState=()=>({v:2,accounts:[{id:'a1',name:'Compte salaire',type:'courant',opening:0,cash:true}],shown:['a1'],tx:[],rec:[],plans:[],rules:[],budgets:{},catOrder:[],payDates:{},csvMaps:{},skips:[],paie:{lines:[],slips:{},skips:[]},lastExport:null,bk:{since:null,snooze:null,every:7}});
+const defaultState=()=>({v:2,accounts:[{id:'a1',name:'Compte salaire',type:'courant',opening:0,cash:true}],shown:['a1'],tx:[],rec:[],plans:[],rules:[],budgets:{},catOrder:[],payDates:{},csvMaps:{},skips:[],stmts:[],paie:{lines:[],slips:{},skips:[]},lastExport:null,bk:{since:null,snooze:null,every:7}});
 /* Rappel de sauvegarde (partagé entre appareils, clé « bk » de la ligne meta) : since = date de la première modification non sauvegardée,
    snooze = rappel reporté jusqu'à cette date, every = délai en jours (0 = jamais). Le rappel n'apparaît que s'il y a des modifications non sauvegardées. */
 const BK_EVERY=[0,3,7,14,30],BK_DEFAULT=7;
@@ -180,6 +180,7 @@ function migrate(raw){
   if(a.anchor){a.adj=Math.round((a.anchor.amount-o.tx.filter(x=>x.acc===a.id&&x.date<=a.anchor.date).reduce((s,x)=>s+x.amount,0))*100)/100;a.opening=0;}
  });
  if(!o.payDates||typeof o.payDates!=='object'||Array.isArray(o.payDates))o.payDates={};
+ if(!Array.isArray(o.stmts))o.stmts=[];   // relevés (v75)
  if(!o.paie||typeof o.paie!=='object'||Array.isArray(o.paie))o.paie={};
  if(!Array.isArray(o.paie.lines))o.paie.lines=[];
  if(!o.paie.slips||typeof o.paie.slips!=='object'||Array.isArray(o.paie.slips))o.paie.slips={};
@@ -695,22 +696,23 @@ function txRow(t){
  else if(t.xfer&&o&&o.cnt)base='Remboursement depuis '+esc(accName(o.acc));
  else if(t.xfer)base=(t.amount<0?'Virement vers ':'Virement depuis ')+(o?esc(accName(o.acc)):'?');
  else base=esc(t.cat)+' › '+esc(t.sub);
- const sub2=(t.payee&&norm(t.label)!==norm(t.payee)?esc(t.label)+' · ':'')+base+(t.recKey?' · récurrent':'')+(S.accounts.length>1?' · '+esc(accName(t.acc)):'');
+ const sub2=(t.payee&&norm(t.label)!==norm(t.payee)?esc(t.label)+' · ':'')+base+(t.recKey?' · récurrent':'')+(t.st&&stById(t.st)?' · relevé '+esc(stById(t.st).num):'')+(S.accounts.length>1?' · '+esc(accName(t.acc)):'');
  return `<div class="row" data-a="${sel?'togsel':'edittx'}" data-id="${esc(t.id)}">${chk}<div class="d">${t.date.slice(8)}/${t.date.slice(5,7)}</div><div class="m"><div class="l">${esc(t.payee||t.label)}</div><div class="s">${sub2}</div></div><div class="a"><div class="${t.amount<0?'neg':'pos'}">${fmt(t.amount)}</div><div class="s">${fmt(t.bal)}</div></div></div>`;
 }
 function filteredTx(){
  let items=withBalance();
- const active=!!(search||fcat||funcl);
+ const active=!!(search||fcat||funcl||fst);
  if(!active){const R=range();items=items.filter(t=>t.date>=R.from&&t.date<=R.to);}
  if(search){const q=norm(search);items=items.filter(t=>norm(t.label+' '+(t.payee||'')+' '+t.cat+' '+t.sub).includes(q));}
  if(fcat)items=items.filter(t=>t.cat===fcat);
  if(funcl)items=items.filter(t=>t.sub==='Non classé');
+ if(fst)items=items.filter(t=>!t.virtual&&t.st===fst);
  return{items:items.slice().reverse(),active};
 }
 function pruneSel(){if(!sel)return;const vis=new Set(filteredTx().items.map(t=>t.id));sel=new Set([...sel].filter(id=>vis.has(id)));}
 function selCtl(){
- if(!sel)return `<button class="ghost small" data-a="selstart">Sélectionner plusieurs</button>`+(S.accounts.length>1?`<button class="ghost small" data-a="newxfer">Virement</button>`:'');
- return `<button class="ghost small" data-a="selall">Tout sélectionner</button><button class="primary small" data-a="bulk">Modifier (${sel.size})</button><button class="ghost small" data-a="selrec">Récurrence</button><button class="ghost small" data-a="selend">Terminer</button>`;
+ if(!sel)return `<button class="ghost small" data-a="selstart">Sélectionner plusieurs</button>`+(S.accounts.length>1?`<button class="ghost small" data-a="newxfer">Virement</button>`:'')+stEntryHTML();
+ return `<button class="ghost small" data-a="selall">Tout sélectionner</button><button class="primary small" data-a="bulk">Modifier (${sel.size})</button><button class="ghost small" data-a="selrec">Récurrence</button><button class="ghost small" data-a="selstm">Relevé</button><button class="ghost small" data-a="selend">Terminer</button>`;
 }
 function listHTML(){
  const {items,active}=filteredTx();
@@ -723,8 +725,142 @@ function linesHTML(){
  const cats=catKeys().concat(['Virement']).map(c=>`<option ${c===fcat?'selected':''}>${esc(c)}</option>`).join('');
  return `${accFoldHTML()}${monthNav()}<input id="s" type="search" placeholder="Rechercher (libellé, tiers, catégorie…)" value="${esc(search)}">
  <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><select id="fcat" style="margin:0"><option value="">Toutes catégories</option>${cats}</select><label style="display:flex;align-items:center;gap:6px;white-space:nowrap;margin:0;color:var(--tx)"><input type="checkbox" id="funcl" ${funcl?'checked':''} style="width:20px;height:20px;margin:0;padding:0">Non classées</label></div>
- <div class="btns" id="selctl" style="margin-bottom:10px">${selCtl()}</div>
+ ${fst&&stById(fst)?`<div class="btns" style="margin-bottom:10px"><button class="ghost small" data-a="fstclear">${esc(stName(stById(fst)))} ✕</button></div>`:''}<div class="btns" id="selctl" style="margin-bottom:10px">${selCtl()}</div>
  <div class="card" id="list">${listHTML()}</div>${sel?'':'<button class="fab" data-a="newtx" aria-label="Ajouter">+</button>'}`;
+}
+/* ---------- relevés et rapprochement (ARCHITECTURE.md, « Relevés ») ----------
+   S.stmts : relevés d'un compte {id, acc, num, start, end, open, close} (soldes null = inconnus). Une ligne rattachée porte t.st = id du relevé.
+   Lignes rattachables : celles du compte du relevé et de ses cartes à débit différé (achats rattachés au relevé de leur prélèvement).
+   Rapprochement : solde de début + lignes rattachées = solde calculé, comparé au solde de fin. */
+let stAcc=null,fst='';
+const stById=id=>S.stmts.find(s=>s.id===id);
+const stName=s=>'Relevé n° '+s.num+(s.end?' du '+frDate(s.end):'');
+function stAccIds(acc){return [acc].concat(S.accounts.filter(a=>a.type==='differe'&&a.debitAcc===acc).map(a=>a.id));}
+function stHome(acc){const a=accById(acc);return a&&a.type==='differe'&&a.debitAcc?a.debitAcc:acc;}   // compte qui porte les relevés d'une ligne
+const stAccs=()=>S.accounts.filter(a=>isLiquid(a)&&a.type!=='differe');
+function stSorted(acc){return S.stmts.filter(s=>!acc||s.acc===acc).sort((a,b)=>(a.end||'')<(b.end||'')?-1:(a.end||'')>(b.end||'')?1:(parseInt(a.num)||0)-(parseInt(b.num)||0));}
+function stCalc(s){
+ const lines=S.tx.filter(t=>t.st===s.id),sum=Math.round(lines.reduce((a,t)=>a+t.amount,0)*100)/100;
+ const known=typeof s.open==='number'&&typeof s.close==='number';
+ const calc=typeof s.open==='number'?Math.round((s.open+sum)*100)/100:null;
+ const diff=known?Math.round((s.close-calc)*100)/100:null;
+ const ids=new Set(stAccIds(s.acc));
+ const free=s.start&&s.end?S.tx.filter(t=>!t.st&&t.acc===s.acc&&t.date>=s.start&&t.date<=s.end):[];   // lignes du compte (pas des cartes) dans la période, non rattachées
+ return{lines,n:lines.length,sum,calc,diff,known,ok:known&&Math.abs(diff)<0.005,free,wrong:lines.filter(t=>!ids.has(t.acc))};
+}
+function stFind(acc,num,end){return S.stmts.find(s=>s.acc===acc&&String(s.num)===String(num)&&s.end===end);}
+function stEnsure(acc,num,end){let s=stFind(acc,num,end);if(!s){s={id:uid(),acc,num:String(num),start:'',end,open:null,close:null};S.stmts.push(s);}return s;}
+function stParseRef(v){const m=String(v||'').match(/n[°o]?\s*(\d+)\D*?(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/i);return m?{num:String(parseInt(m[1])),end:m[4]+'-'+pad(+m[3])+'-'+pad(+m[2])}:null;}
+function stEntryHTML(){return `<button class="ghost small" data-a="openstm">Relevés</button>`;}
+function stmHTML(){
+ const accs=stAccs();
+ if(!stAcc||!accs.some(a=>a.id===stAcc))stAcc=(accs.find(a=>S.stmts.some(s=>s.acc===a.id))||accs.find(a=>a.id===defAcc())||accs[0]||{}).id;
+ const list=stSorted(stAcc).reverse();
+ let h=`<div class="mnav"><button data-a="stmback" aria-label="Retour">‹</button><b>Relevés</b><span style="width:44px"></span></div>
+ <p class="s" style="margin-top:0">Rattache tes lignes à leur relevé pour les pointer : solde de début + lignes rattachées doit donner le solde de fin. Les achats d'une carte à débit différé se rattachent au relevé de leur prélèvement.</p>`;
+ if(accs.length>1)h+=`<label>Compte<select id="st_acc">${accs.map(a=>`<option value="${esc(a.id)}" ${a.id===stAcc?'selected':''}>${esc(accName(a.id))}</option>`).join('')}</select></label>`;
+ if(!list.length)h+=`<div class="card"><p class="mut" style="margin:0">Aucun relevé. Crée-le à la main, ou importe le fichier « relevés » de LecteurDocs (onglet Import) puis ses opérations.</p></div>`;
+ else{
+  const cs=list.map(s=>[s,stCalc(s)]);
+  const nKo=cs.filter(([s,c])=>c.known&&!c.ok).length,nMiss=cs.filter(([s,c])=>!c.known).length;
+  h+=`<div class="card"><b>${list.length} relevé(s)</b><div class="s">${nKo?nKo+' en écart':'Aucun écart'}${nMiss?' · '+nMiss+' sans soldes':''}</div></div>`;
+  const years=[...new Set(cs.map(([s])=>(s.end||'????').slice(0,4)))];
+  years.forEach((y,i)=>{
+   const rows=cs.filter(([s])=>(s.end||'????').slice(0,4)===y).map(([s,c])=>{
+    const st=!c.known?'<span class="mut">soldes ?</span>':c.ok?'<span class="pos">✓</span>':`<span class="neg">écart ${fmt(c.diff)}</span>`;
+    return `<div class="row" data-a="editstm" data-id="${esc(s.id)}"><div class="m"><div class="l">N° ${esc(s.num)}${s.end?' · '+frDate(s.end):''}</div><div class="s">${c.n} ligne(s) rattachée(s)${c.free.length?' · '+c.free.length+' non rattachée(s) dans la période':''}${typeof s.close==='number'?' · fin '+fmt(s.close):''}</div></div><div class="a">${st}</div></div>`;
+   }).join('');
+   const ko=cs.filter(([s,c])=>(s.end||'????').slice(0,4)===y&&c.known&&!c.ok).length;
+   h+=foldCard('stm-'+stAcc+'-'+y,`${y==='????'?'Sans date':esc(y)}<span class="s"> · ${ko?ko+' en écart':'à jour'}</span>`,rows,i===0);
+  });
+ }
+ return h+`<div class="btns"><button class="primary" data-a="newstm">Nouveau relevé</button></div>`;
+}
+function openStm(id){
+ const s=id?stById(id):null;
+ const last=stSorted(stAcc).slice(-1)[0];
+ const d=s||{num:last?String((parseInt(last.num)||0)+1):'1',start:last&&last.end?addDays(last.end,1):'',end:'',open:last&&typeof last.close==='number'?last.close:null,close:null};
+ const v=x=>typeof x==='number'?String(x).replace('.',','):'';
+ let info='';
+ if(s){const c=stCalc(s);
+  info=`<div class="card" style="margin:0 0 10px"><div class="sr"><span>Solde de début</span><span>${typeof s.open==='number'?fmt(s.open):'?'}</span></div><div class="sr"><span>${c.n} ligne(s) rattachée(s)</span><span>${fmt(c.sum)}</span></div><div class="sr"><span>Solde calculé</span><span>${c.calc==null?'?':fmt(c.calc)}</span></div><div class="sr"><span>Solde de fin du relevé</span><span>${typeof s.close==='number'?fmt(s.close):'?'}</span></div><div class="sr"><b>Écart</b><b class="${c.known&&!c.ok?'neg':''}">${c.known?(c.ok?'aucun ✓':fmt(c.diff)):'soldes à compléter'}</b></div>${c.wrong.length?`<p class="s neg">${c.wrong.length} ligne(s) rattachée(s) d'un autre compte.</p>`:''}</div>
+  <div class="btns" style="margin-bottom:10px"><button class="ghost small" data-a="stmlines" data-id="${esc(s.id)}">Voir les lignes</button>${c.free.length?`<button class="ghost small" data-a="stmattach" data-id="${esc(s.id)}">Rattacher les ${c.free.length} ligne(s) de la période</button>`:''}</div>`;}
+ txCtx={stId:s?s.id:null};
+ openModal(`<h3>${s?esc(stName(s)):'Nouveau relevé'}</h3>${info}
+ <p class="s" style="margin-top:0">${esc(accName(s?s.acc:stAcc))}</p>
+ <label>Numéro<input id="st_num" inputmode="numeric" value="${esc(d.num)}"></label>
+ <label>Du<input id="st_start" type="date" value="${esc(d.start||'')}"></label>
+ <label>Au (date d'arrêté)<input id="st_end" type="date" value="${esc(d.end||'')}"></label>
+ <label>Solde de début<input id="st_open" inputmode="decimal" value="${esc(v(d.open))}" placeholder="ex. 1 234,56 ou -45,10"></label>
+ <label>Solde de fin<input id="st_close" inputmode="decimal" value="${esc(v(d.close))}"></label>
+ <div class="btns"><button class="ghost" data-a="closem">Annuler</button><button class="primary" data-a="savestm">Enregistrer</button></div>
+ ${s?`<div style="margin-top:10px"><button class="danger" style="width:100%" data-a="delstm">Supprimer ce relevé</button></div>`:''}`);
+}
+function saveStm(){
+ const num=$('st_num').value.trim(),start=$('st_start').value,end=$('st_end').value;
+ const amt=x=>{const t=$(x).value.trim();if(!t)return null;const n=parseAmount(t);return isNaN(n)?NaN:Math.round(n*100)/100;};
+ const open=amt('st_open'),close=amt('st_close');
+ if(!num||!end){alert('Numéro et date d\'arrêté obligatoires.');return;}
+ if(Number.isNaN(open)||Number.isNaN(close)){alert('Solde illisible.');return;}
+ if(start&&start>end){alert('La date de début est après la date d\'arrêté.');return;}
+ let s=txCtx.stId?stById(txCtx.stId):null;
+ const other=stFind(s?s.acc:stAcc,num,end);
+ if(other&&other!==s){alert('Ce relevé existe déjà.');return;}
+ if(!s){s={id:uid(),acc:stAcc};S.stmts.push(s);}
+ Object.assign(s,{num,start,end,open,close});
+ save();closeModal();render();
+}
+function delStm(){
+ const s=stById(txCtx.stId);if(!s)return;
+ const n=S.tx.filter(t=>t.st===s.id).length;
+ if(!confirm('Supprimer '+stName(s)+' ?'+(n?' Ses '+n+' ligne(s) restent, simplement détachées.':'')))return;
+ S.tx.forEach(t=>{if(t.st===s.id)delete t.st;});
+ S.stmts=S.stmts.filter(x=>x!==s);if(fst===s.id)fst='';
+ save();closeModal();render();
+}
+function stAttachFree(id){const s=stById(id);if(!s)return;stCalc(s).free.forEach(t=>{t.st=s.id;});save();closeModal();openStm(id);render();}
+function openStmPick(){
+ if(!sel||!sel.size){alert('Aucune ligne sélectionnée.');return;}
+ const homes=[...new Set(S.tx.filter(t=>sel.has(t.id)).map(t=>stHome(t.acc)))];
+ const list=S.stmts.filter(s=>homes.includes(s.acc)).sort((a,b)=>(a.end||'')<(b.end||'')?1:-1);
+ openModal(`<h3>Relevé de ${sel.size} ligne(s)</h3><p class="s" style="margin-top:0">Les achats d'une carte à débit différé vont dans le relevé du compte qui la paie.</p>
+ <label>Relevé<select id="st_pick"><option value="">— détacher de tout relevé —</option>${list.map(s=>`<option value="${esc(s.id)}">${esc(stName(s))}${homes.length>1?' · '+esc(accName(s.acc)):''}</option>`).join('')}</select></label>
+ ${list.length?'':'<p class="s">Aucun relevé pour ce compte : crée-le d\'abord (Lignes › Relevés).</p>'}
+ <div class="btns"><button class="ghost" data-a="closem">Annuler</button><button class="primary" data-a="applystm">Appliquer</button></div>`);
+}
+function applyStmPick(){
+ const id=$('st_pick').value,s=id?stById(id):null,ok=s?new Set(stAccIds(s.acc)):null;let n=0,skip=0;
+ S.tx.forEach(t=>{if(!sel.has(t.id))return;if(!s){if(t.st){delete t.st;n++;}return;}if(!ok.has(t.acc)){skip++;return;}t.st=s.id;n++;});
+ sel=null;save();closeModal();render();
+ if(skip)alert(skip+' ligne(s) d\'un autre compte laissée(s) de côté.');
+}
+/* Fichier « relevés » de LecteurDocs : Relevé;Compte;Du;Au;Solde précédent;Nouveau solde */
+const isStmFile=h=>h.some(x=>/solde pr[ée]c/i.test(x))&&h.some(x=>/nouveau solde/i.test(x));
+function stmImpRows(){
+ const h=imp.header,c=k=>h.findIndex(x=>k.test(x));
+ const iR=c(/relev/i),iC=c(/^compte/i),iD=c(/^du$/i),iA=c(/^au$/i),iO=c(/solde pr[ée]c/i),iN=c(/nouveau solde/i);
+ return imp.data.map(r=>{const ref=stParseRef(r[iR]);if(!ref)return null;
+  const end=parseDate(r[iA])||ref.end,o=parseAmount(r[iO]),n=parseAmount(r[iN]);
+  return{num:ref.num,end,start:parseDate(r[iD])||'',open:isNaN(o)?null:Math.round(o*100)/100,close:isNaN(n)?null:Math.round(n*100)/100,cpt:iC>=0?String(r[iC]||'').trim():''};}).filter(Boolean);
+}
+function stmImpHTML(){
+ const rows=stmImpRows(),cpts=[...new Set(rows.map(r=>r.cpt))];
+ if(imp.cpt==null||!cpts.includes(imp.cpt))imp.cpt=cpts[0];
+ const use=rows.filter(r=>r.cpt===imp.cpt),accs=stAccs();
+ if(!accs.some(a=>a.id===imp.acc))imp.acc=(accs[0]||{}).id;
+ const prev=use.slice(0,6).map(r=>`<tr><td>n° ${esc(r.num)}</td><td>${frDate(r.end)}</td><td>${r.open==null?'?':fmt(r.open)}</td><td>${r.close==null?'?':fmt(r.close)}</td></tr>`).join('');
+ return `<h2>Import des relevés</h2><div class="card"><p class="s" style="margin-top:0">Fichier « relevés » : numéro, dates et soldes. Un relevé déjà présent (même numéro et même date) est complété, ses lignes rattachées sont gardées.</p>
+ <label>Compte de MonCompte<select id="imp_stacc">${accs.map(a=>`<option value="${esc(a.id)}" ${a.id===imp.acc?'selected':''}>${esc(accName(a.id))}</option>`).join('')}</select></label>
+ ${cpts.length>1?`<label>Compte dans le fichier<select id="imp_cpt">${cpts.map(x=>`<option ${x===imp.cpt?'selected':''}>${esc(x)}</option>`).join('')}</select></label>`:''}
+ </div><div class="card"><b>Aperçu</b> <span class="s">${use.length} relevé(s)</span><table>${prev||'<tr><td>Aucun relevé lisible.</td></tr>'}</table></div>
+ <div class="btns"><button class="ghost" data-a="impcancel">Annuler</button><button class="primary" data-a="doimpstm" ${use.length?'':'disabled'}>Importer ${use.length} relevé(s)</button></div>`;
+}
+function doImpStm(){
+ const use=stmImpRows().filter(r=>r.cpt===imp.cpt);let add=0,upd=0;
+ use.forEach(r=>{const was=stFind(imp.acc,r.num,r.end);const s=stEnsure(imp.acc,r.num,r.end);if(was)upd++;else add++;
+  if(r.start)s.start=r.start;if(r.open!=null)s.open=r.open;if(r.close!=null)s.close=r.close;});
+ stAcc=imp.acc;imp=null;save();view='stm';window.scrollTo(0,0);render();
+ alert(add+' relevé(s) créé(s), '+upd+' complété(s).');
 }
 function applyBulkTo(ids,o){let n=0;S.tx.forEach(t=>{if(!ids.has(t.id))return;if(o.cat&&!t.xfer){t.cat=o.cat;t.sub=o.sub;}if(o.payee)t.payee=o.payee;if(o.lab)t.label=o.lab;if(o.date)t.date=o.date;if(o.acc)t.acc=o.acc;n++;});return n;}
 function bulkRuleKw(q,ids,o){
@@ -786,17 +922,19 @@ function impParse(){
   else{const d=parseAmount(r[m.debit]),c=parseAmount(r[m.credit]);amt=(isNaN(c)?0:Math.abs(c))-(isNaN(d)?0:Math.abs(d));if(isNaN(c)&&isNaN(d))amt=NaN;}
   if(!date||isNaN(amt)||amt===0){bad++;return;}
   const payee=m.payee>=0?String(r[m.payee]==null?'':r[m.payee]).trim():'';
-  ok.push({date,label:label||payee||'Sans libellé',payee,amount:Math.round(amt*100)/100});
+  const ref=m.st>=0?stParseRef(r[m.st]):null;
+  ok.push({date,label:label||payee||'Sans libellé',payee,amount:Math.round(amt*100)/100,ref});
  });
  return{ok,bad};
 }
 function impHTML(){
+ if(imp&&imp.kind==='stm')return stmImpHTML();
  if(!imp)return `<h2>Import CSV</h2><div class="card"><p class="mut" style="margin-top:0">Exporte ton relevé en CSV depuis ta banque, puis choisis le fichier. Il est lu sur ton iPhone, rien n'est envoyé.</p><label class="btn" style="color:#000">Choisir un fichier CSV<input type="file" id="csv" accept=".csv,.txt,text/csv,text/plain" hidden></label><p class="s">Les doublons avec les lignes déjà présentes sont ignorés. Les lignes sont classées par tes règles ; corrige les « Non classé » une fois, l'app s'en souvient.</p></div>`;
  const m=imp.map,hd=imp.header;
  const opts=sel=>`<option value="-1">—</option>`+hd.map((h,i)=>`<option value="${i}" ${i===sel?'selected':''}>${esc(h||('Colonne '+(i+1)))}</option>`).join('');
  const res=impParse();
  const prev=res.ok.slice(0,5).map(r=>`<tr><td>${frDate(r.date)}</td><td>${esc(r.label.slice(0,28))}${r.payee?'<div class="s">Tiers : '+esc(r.payee.slice(0,28))+'</div>':''}</td><td>${fmt(r.amount)}</td></tr>`).join('');
- return `<h2>Import CSV</h2><div class="card">${accSelect('imp_acc',imp.acc)}<label>Date<select data-imp="date">${opts(m.date)}</select></label><label>Libellé<select data-imp="label">${opts(m.label)}</select></label><label>Tiers (facultatif)<select data-imp="payee">${opts(m.payee==null?-1:m.payee)}</select></label>
+ return `<h2>Import CSV</h2><div class="card">${accSelect('imp_acc',imp.acc)}<label>Date<select data-imp="date">${opts(m.date)}</select></label><label>Libellé<select data-imp="label">${opts(m.label)}</select></label><label>Tiers (facultatif)<select data-imp="payee">${opts(m.payee==null?-1:m.payee)}</select></label><label>Relevé (facultatif)<select data-imp="st">${opts(m.st==null?-1:m.st)}</select></label>
  <div class="seg"><label><input type="radio" name="mode" value="single" ${m.mode==='single'?'checked':''}>1 colonne montant</label><label><input type="radio" name="mode" value="split" ${m.mode==='split'?'checked':''}>Débit / Crédit</label></div>
  ${m.mode==='single'?`<label>Montant (négatif = dépense)<select data-imp="amount">${opts(m.amount)}</select></label>`:`<label>Débit<select data-imp="debit">${opts(m.debit)}</select></label><label>Crédit<select data-imp="credit">${opts(m.credit)}</select></label>`}
  </div><div class="card"><b>Aperçu</b> <span class="s">${res.ok.length} ligne(s) lisible(s), ${res.bad} ignorée(s)</span><table>${prev||'<tr><td>Rien de lisible : vérifie les colonnes.</td></tr>'}</table></div>
@@ -1447,10 +1585,10 @@ function savePaPt(){
  }
  save();closeModal();render();
 }
-const VIEWS={home:homeHTML,tx:linesHTML,rec:recHTML,imp:impHTML,set:setHTML,paie:paieHTML};
+const VIEWS={home:homeHTML,tx:linesHTML,rec:recHTML,imp:impHTML,set:setHTML,paie:paieHTML,stm:stmHTML};
 function render(){
  $('app').innerHTML=bkBannerHTML()+VIEWS[view]();   // le rappel de sauvegarde est commun à toutes les vues
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(view==='paie'?'rec':view)));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===(view==='paie'?'rec':view==='stm'?'tx':view)));
 }
 
 /* ---------- modales ---------- */
@@ -1776,20 +1914,22 @@ async function exportJSON(){
 function doImport(){
  const {ok}=impParse();
  const have={};
- S.tx.forEach(t=>{if(t.acc!==imp.acc)return;const k=t.date+'|'+t.amount.toFixed(2)+'|'+norm(t.label);have[k]=(have[k]||0)+1;});
- let added=0,dup=0,last='';
+ S.tx.forEach(t=>{if(t.acc!==imp.acc)return;const k=t.date+'|'+t.amount.toFixed(2)+'|'+norm(t.label);(have[k]=have[k]||[]).push(t);});
+ let added=0,dup=0,last='',att=0;const home=stHome(imp.acc),sts=new Set();
+ const stOf=r=>{if(!r.ref)return null;const s=stEnsure(home,r.ref.num,r.ref.end);sts.add(s.id);return s.id;};   // relevé créé au besoin, soldes complétés par le fichier « relevés »
  ok.forEach(r=>{
   const k=r.date+'|'+r.amount.toFixed(2)+'|'+norm(r.label);
-  if(have[k]>0){have[k]--;dup++;return;}
+  if(have[k]&&have[k].length){const t=have[k].shift();dup++;if(r.ref&&!t.st){t.st=stOf(r);att++;}return;}   // doublon : rattaché à son relevé s'il ne l'était pas
   const c=autoCat(r.label,r.amount,r.payee);
   const tx={id:uid(),date:r.date,label:r.label,amount:r.amount,cat:c.cat,sub:c.sub,payee:c.payee||'',acc:imp.acc};
+  const st=stOf(r);if(st){tx.st=st;att++;}
   linkRec(tx);S.tx.push(tx);added++;if(r.date>last)last=r.date;
  });
  S.csvMaps[imp.sig]=Object.assign({},imp.map,{acc:imp.acc});save();
  imp=null;
  if(last){setAnchor(last);per='month';}
  view='tx';render();
- alert(added+' ligne(s) importée(s), '+dup+' doublon(s) ignoré(s).'+(added?' Corrige les lignes « Non classé » : l\'app retiendra tes choix.':''));
+ alert(added+' ligne(s) importée(s), '+dup+' doublon(s) ignoré(s).'+(att?' '+att+' ligne(s) rattachée(s) à '+sts.size+' relevé(s) (Lignes › Relevés).':'')+(added?' Corrige les lignes « Non classé » : l\'app retiendra tes choix.':''));
 }
 function onFile(text){
  const rows=parseCSV(text);
@@ -1798,6 +1938,7 @@ function onFile(text){
  const hi=rows.findIndex(r=>r.length===max);
  const header=rows[hi].map(x=>x.trim());
  const data=rows.slice(hi+1).filter(r=>r.length>=Math.min(3,max));
+ if(isStmFile(header)){imp={kind:'stm',header,data,acc:stHome(defAcc()),cpt:null};view='imp';render();return;}
  const sig=header.join('|');
  let map=S.csvMaps[sig];
  if(!map){
@@ -1806,6 +1947,7 @@ function onFile(text){
   let py=guessCol(header,/tiers|b[ée]n[ée]ficiaire|payee|commer[cç]ant|marchand|merchant|contrepartie|[ée]metteur|nom/i);if(py===l||py===d)py=-1;
   map={date:d,label:l,payee:py,amount:a,debit:db,credit:cr,mode:(a<0&&db>=0&&cr>=0)?'split':'single'};
  }
+ if(map.st===undefined)map=Object.assign({},map,{st:guessCol(header,/^relev/i)});   // colonne « Relevé » de LecteurDocs (v75)
  if(map.payee===undefined){const l=map.label,d=map.date;let py=guessCol(header,/tiers|b[ée]n[ée]ficiaire|payee|commer[cç]ant|marchand|merchant|contrepartie|[ée]metteur|nom/i);if(py===l||py===d)py=-1;map=Object.assign({},map,{payee:py});}
  imp={header,data,sig,map,acc:(map.acc&&accById(map.acc))?map.acc:defAcc()};render();
 }
@@ -1834,6 +1976,18 @@ function act(a,ds,el){
  else if(a==='selall'){if(sel){const ids=filteredTx().items.filter(t=>!t.virtual).map(t=>t.id);if(ids.length&&ids.every(id=>sel.has(id)))sel=new Set();else sel=new Set(ids);refreshList();}}
  else if(a==='bulk')openBulk();
  else if(a==='selrec')recFromSel();
+ else if(a==='selstm')openStmPick();
+ else if(a==='applystm')applyStmPick();
+ else if(a==='openstm'){sel=null;view='stm';window.scrollTo(0,0);render();}
+ else if(a==='stmback'){view='tx';window.scrollTo(0,0);render();}
+ else if(a==='newstm')openStm(null);
+ else if(a==='editstm')openStm(ds.id);
+ else if(a==='savestm')saveStm();
+ else if(a==='delstm')delStm();
+ else if(a==='stmattach')stAttachFree(ds.id);
+ else if(a==='stmlines'){fst=ds.id;search='';fcat='';funcl=false;sel=null;closeModal();view='tx';window.scrollTo(0,0);render();}
+ else if(a==='fstclear'){fst='';pruneSel();render();}
+ else if(a==='doimpstm')doImpStm();
  else if(a==='applybulk')applyBulk();
  else if(a==='delbulk'){if(sel&&confirm('Supprimer '+sel.size+' ligne(s) ? Action irréversible.')){const px=new Set(S.tx.filter(x=>sel.has(x.id)&&x.xfer).map(x=>x.xfer));S.tx=S.tx.filter(x=>!sel.has(x.id)&&!(x.xfer&&px.has(x.xfer)));sel=null;save();closeModal();render();}}
  else if(a==='edittx')openTx(ds.id);
@@ -1947,6 +2101,9 @@ document.addEventListener('change',e=>{
  else if(t.id==='funcl'){funcl=t.checked;pruneSel();render();}
  else if(t.id==='r_start'&&$('r_day')&&$('r_freq').value==='monthly'){const dd=parseInt(t.value.slice(8));if(dd)$('r_day').value=dd;}
  else if(t.id==='imp_acc'){imp.acc=t.value;}
+ else if(t.id==='imp_stacc'){imp.acc=t.value;}
+ else if(t.id==='imp_cpt'){imp.cpt=t.value;render();}
+ else if(t.id==='st_acc'){stAcc=t.value;render();}
  else if(t.id==='ac_type'&&!txCtx.aid){$('ac_cash').checked=(t.value==='courant'||t.value==='differe');}
  if(t.id==='ac_type'&&$('ac_cashw')){const il=!!ILLIQ[t.value];$('ac_cashw').style.display=il?'none':'flex';if(il)$('ac_cash').checked=false;const l1=document.querySelector('.ac_l1'),l2=document.querySelector('.ac_l2');if(l1)l1.textContent=il?'Date de la valeur':'Date du solde de référence';if(l2)l2.textContent=il?'Valeur à cette date (€)':'Solde à cette date (€)';}
 if(t.id==='ac_type'&&$('ac_odw'))$('ac_odw').style.display=t.value==='courant'?'block':'none';
@@ -1964,7 +2121,7 @@ const SYNC_KEY='sb_publishable_rHeMIa4CSjCjZXpAI-0tTQ_QC1O06Ng';   // clé publi
 const SYNC_APP='suivi';
 const SYNC_SESSION_KEY='compte-sync-session',SYNC_META_KEY='compte-sync-meta',SYNC_CLE_KEY='compte-sync-cle',SYNC_LOST_KEY='compte-sync-conflits';
 const SYNC_POLL_MS=5000,SYNC_PBKDF2=600000,SYNC_MIN_PHRASE=12;
-const SYNC_META_FIELDS=['v','accounts','rec','plans','rules','budgets','catOrder','payDates','csvMaps','skips','paie','lastExport','bk'];
+const SYNC_META_FIELDS=['v','accounts','rec','plans','rules','budgets','catOrder','payDates','csvMaps','skips','stmts','paie','lastExport','bk'];
 let syncSession=null,syncKey=null,syncKeyMode=null,syncMeta={since:null,synced:{},done:false};
 let syncState={status:'start',last:null,msg:''},syncBusy=false,syncAgain=false,syncTimer=null,syncRefreshing=null,syncUiPending=false,syncCache={raw:undefined,out:null},syncMetaText='';
 const SYNC_ENC=new TextEncoder(),SYNC_DEC=new TextDecoder();

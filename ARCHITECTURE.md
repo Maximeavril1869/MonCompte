@@ -16,6 +16,7 @@ Application de suivi de budget **locale d'abord** : une PWA sans framework et sa
 | `tests/test_regles_et_tiers.py` | Tests de la catégorie Animaux, des tiers en majuscules, du libellé facultatif et des règles dans Réglages |
 | `tests/test_replis.py` | Tests des menus repliables de Réglages (cartes et groupes d'organismes) |
 | `tests/test_debordements.py` | Tests de non-débordement horizontal (390 à 320 px) de toutes les vues et fenêtres |
+| `tests/test_releves.py` | Tests des relevés : import (colonne Relevé, fichier des soldes, doublons), rapprochement, saisie manuelle, rattachement par sélection, suppression |
 | `tests/test_paie.py` | Tests du module Bulletin de paye (données, modèle, fiches, tableau, courbe, aucun effet sur les comptes, synchronisation) |
 | `JOURNAL.md` | Carnet de bord du projet |
 | `ARCHITECTURE.md` | Ce document |
@@ -58,6 +59,7 @@ Contenu de l'état `S` :
 | `payDates` | Dates de paie modifiées à la main, `{'AAAA-MM': 'AAAA-MM-JJ'}` ; absent = règle (voir « Budget du jour ») |
 | `csvMaps` | Correspondance de colonnes mémorisée par format de CSV |
 | `skips` | Échéances ignorées |
+| `stmts` | Relevés (v75) : `id`, `acc` (compte courant qui le porte), `num`, `start`, `end`, `open`, `close` (soldes, `null` = inconnu). Une ligne rattachée porte `st` = id du relevé ; voir « Relevés et rapprochement » |
 | `paie` | Module Bulletin de paye, **sans lien avec les comptes** : `lines` (modèle), `slips` (fiches validées par mois), `skips` (mois ignorés) ; voir « Bulletin de paye » |
 | `lastExport` | Date de la dernière sauvegarde |
 | `bk` | État du rappel de sauvegarde : `since` (date de la première modification non sauvegardée), `snooze` (rappel reporté jusqu'à), `every` (délai en jours : 0, 3, 7, 14 ou 30 ; 7 par défaut) |
@@ -119,6 +121,17 @@ Pour chaque compte courant ayant au moins un de ces réglages (fiche du compte),
 - **Plafond restant** = plafond − dépenses de la fenêtre glissante (`payDays`, 30 j par défaut ; `wdDays`, 7 j) : dates > aujourd'hui − N jours et ≤ aujourd'hui. Compte comme paiement par carte : lignes négatives du compte et de ses cartes à débit différé rattachées, **hors** virements (`xfer`), lignes issues d'une récurrence (`recKey`) et retraits. Retrait = sous-catégorie `Divers › Retrait d'espèces` (constante `RETRAIT`). Approximation : un prélèvement importé non rapproché d'une récurrence compte comme paiement par carte ; la fenêtre glissante place les achats non détaillés à leur solde en attente, sans date précise.
 - **Prévision** : solde du jour + échéances à venir de la période (`dueRange`, y compris le prélèvement d'une carte à débit différé sur ce compte) ; la carte indique le solde le plus bas prévu, sa date, et « Dépassement prévu » s'il passe sous −découvert.
 - **Le découvert n'entre jamais** dans le budget du jour, le reste à vivre ni les totaux (choix de l'utilisateur : c'est une limite à ne pas atteindre).
+
+## Relevés et rapprochement (75)
+
+Pointage façon logiciel comptable : chaque ligne peut être rattachée à un **relevé** de la banque ; le contrôle compare le total rattaché aux soldes du relevé.
+
+- **Données** : `S.stmts[]` (voir tableau de l'état) et `tx.st`. Absents = comportement d'avant, rien ne change pour les lignes non rattachées. `stmts` est dans `SYNC_META_FIELDS` (synchronisé, chiffré) ; les rattachements voyagent avec les lignes.
+- **Contrôle** (`stCalc`) : solde calculé = solde de début + somme des lignes rattachées ; écart = solde de fin − solde calculé ; ✓ si nul (au centime). Soldes inconnus : « soldes ? ». Aussi : lignes du compte dans la période (`start`–`end`) non encore rattachées, proposées au rattachement d'un clic (`stAttachFree`).
+- **Cartes à débit différé** : un achat de la carte se rattache au relevé du compte qui la paie (`debitAcc`, `stHome`, `stAccIds`) ; l'import utilise le numéro de relevé, pas la date, donc l'option « date d'achat » ne change rien.
+- **Vue** `stm` (`stmHTML`, onglet Lignes actif) : choix du compte, un menu repliable par année (`foldCard` `stm-<compte>-<année>`), fiche de relevé en modale (`openStm`, `saveStm`, `delStm`). Supprimer un relevé détache ses lignes sans les supprimer.
+- **Rattachement** : mode « Sélectionner plusieurs » › Relevé (`openStmPick`, `applyStmPick`) ; filtre `fst` dans Lignes (« Voir les lignes »).
+- **Import CSV** : colonne « Relevé » (`m.st`, devinée par `/^relev/i`) au format `n° 2 du 30/04/2019` (`stParseRef`) ; `doImport` crée les relevés manquants (`stEnsure`) et rattache, y compris les doublons déjà présents. Fichier « relevés » de LecteurDocs (`isStmFile` : colonnes « Solde préc… » et « Nouveau solde », `stmImpRows`, `doImpStm`) : crée ou complète les relevés (clé compte + numéro + date d'arrêté), sans toucher aux lignes rattachées.
 
 ## Bulletin de paye (suivi de l'évolution de chaque ligne)
 
