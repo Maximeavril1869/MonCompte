@@ -136,7 +136,7 @@ const KEY='compte-salaire-v1';
 /* Épargne bloquée et Bien : comptent dans le patrimoine net seulement. Jamais dans le reste à vivre, le budget du jour, les soldes des comptes cochés ni « Sortir du découvert », et on n'y saisit pas de lignes : on met à jour leur valeur (solde de référence). */
 const ILLIQ={bloque:1,bien:1};
 const isLiquid=a=>!ILLIQ[a.type];
-const APP_VERSION='73';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
+const APP_VERSION='74';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
 const CATS={
  'Revenus':['Salaire','Primes','Remboursements','Intérêts','Autres revenus'],
  'Logement':['Loyer / crédit','Charges','Énergie','Internet / téléphone','Assurance habitation','Travaux / mobilier'],
@@ -710,7 +710,7 @@ function filteredTx(){
 function pruneSel(){if(!sel)return;const vis=new Set(filteredTx().items.map(t=>t.id));sel=new Set([...sel].filter(id=>vis.has(id)));}
 function selCtl(){
  if(!sel)return `<button class="ghost small" data-a="selstart">Sélectionner plusieurs</button>`+(S.accounts.length>1?`<button class="ghost small" data-a="newxfer">Virement</button>`:'');
- return `<button class="ghost small" data-a="selall">Tout sélectionner</button><button class="primary small" data-a="bulk">Modifier (${sel.size})</button><button class="ghost small" data-a="selend">Terminer</button>`;
+ return `<button class="ghost small" data-a="selall">Tout sélectionner</button><button class="primary small" data-a="bulk">Modifier (${sel.size})</button><button class="ghost small" data-a="selrec">Récurrence</button><button class="ghost small" data-a="selend">Terminer</button>`;
 }
 function listHTML(){
  const {items,active}=filteredTx();
@@ -1639,19 +1639,19 @@ function savePlan(){
  }
  save();closeModal();render();
 }
-function openRec(id){
+function openRec(id,pre,fromIds){
  const r=id?S.rec.find(x=>x.id===id):null;
- const d=r||{label:'',amount:-0.01,cat:'Logement',sub:'Loyer / crédit',freq:'monthly',day:new Date().getDate(),every:1,start:today(),end:'',match:''};
+ const d=r||pre||{label:'',amount:-0.01,cat:'Logement',sub:'Loyer / crédit',freq:'monthly',day:new Date().getDate(),every:1,start:today(),end:'',match:''};
  const curAmt=r?amountAt(r,today()):d.amount;
  const dep=curAmt<=0;
- txCtx={rid:r?r.id:null,cur:curAmt};
- openModal(`<h3>${r?'Modifier la récurrence':'Nouvelle récurrence'}</h3>
+ txCtx={rid:r?r.id:null,cur:curAmt,from:!r&&fromIds&&fromIds.length?fromIds:null};
+ openModal(`<h3>${r?'Modifier la récurrence':'Nouvelle récurrence'}</h3>${txCtx.from?`<p class="s" style="margin-top:0">Pré-remplie avec la plus récente des ${txCtx.from.length} ligne(s) cochée(s). À l'enregistrement, chaque ligne devient une échéance validée de cette récurrence, à sa date et à son montant réels.</p>`:''}
  <label>Libellé<input id="r_lab" value="${esc(d.label)}"></label>
  <label>Tiers (facultatif)<input id="r_pay" list="paylist" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase" value="${esc(d.payee||'')}"><datalist id="paylist">${payOpts()}</datalist></label>
  ${accSelect('r_acc',d.acc||defAcc())}
  ${S.accounts.some(a=>a.type==='emprunt'||a.type==='credit')?`<label>Rembourse l'emprunt ou la carte (facultatif)<select id="r_loan"><option value="">— aucun —</option>${S.accounts.filter(a=>a.type==='emprunt'||a.type==='credit').map(a=>`<option value="${esc(a.id)}" ${d.loan===a.id?'selected':''}>${esc(accName(a.id))}</option>`).join('')}</select></label>`:''}
  <div class="seg"><label><input type="radio" name="rty" value="dep" ${dep?'checked':''}>Dépense</label><label><input type="radio" name="rty" value="rec" ${dep?'':'checked'}>Recette</label></div>
- <label>Montant habituel (€) — modifiable à chaque validation<input id="r_amt" inputmode="decimal" value="${r?String(Math.abs(curAmt)).replace('.',','):''}"></label>
+ <label>Montant habituel (€) — modifiable à chaque validation<input id="r_amt" inputmode="decimal" value="${r||pre?String(Math.abs(curAmt)).replace('.',','):''}"></label>
  ${r?`<div id="r_fromw" style="display:none"><label>Nouveau montant applicable à partir du (inclus)<input id="r_from" type="date" value="${today()}"></label><p class="s" id="r_fromtxt" style="margin-top:-6px"></p></div>`:''}
  <label>Catégorie<select id="r_cat" data-catsel="r_sub">${catOptions(d.cat)}</select></label>
  <label>Sous-catégorie<select id="r_sub">${subOptions(d.cat,d.sub)}</select></label>
@@ -1698,7 +1698,57 @@ function saveRec(){
   r.amount=amountAt(r,today());
  }
  if(txCtx.rid)S.rec[S.rec.findIndex(x=>x.id===txCtx.rid)]=r;else S.rec.push(r);
+ const from=txCtx.from;
+ const res=from?attachLines(r,from):null;
+ if(from)sel=null;
  save();closeModal();render();
+ if(res)alert('Récurrence créée : '+res.n+' ligne(s) rattachée(s)'+(res.h>1?', '+(res.h-1)+' changement(s) de montant enregistré(s)':'')+(res.gaps?'. '+res.gaps+' échéance(s) sans ligne entre ces dates marquée(s) « ignorée(s) »':'')+'.');
+}
+/* Lignes › Sélectionner plusieurs › Récurrence : la récurrence reprend la ligne cochée la plus récente (libellé, tiers, montant, catégorie, compte, mot-clé CSV) ;
+   la fréquence est déduite de l'écart médian entre les dates (modifiable dans le formulaire). Virements et lignes déjà rattachées sont exclus. */
+function recFromSel(){
+ const all=sel?S.tx.filter(t=>sel.has(t.id)):[];
+ const L=all.filter(t=>!t.xfer&&!t.recKey).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+ if(!L.length){alert(all.length?'Ces lignes ne peuvent pas servir : virements ou lignes déjà rattachées à une récurrence.':'Aucune ligne sélectionnée.');return;}
+ if(all.length>L.length&&!confirm((all.length-L.length)+' ligne(s) laissée(s) de côté (virements ou déjà rattachées à une récurrence). Continuer avec les '+L.length+' autre(s) ?'))return;
+ const z=L[L.length-1],f=guessFreq(L.map(t=>t.date)),first=L[0].date;
+ openRec(null,{label:z.payee||z.label,payee:z.payee||'',amount:z.amount,acc:z.acc,cat:z.cat,sub:z.sub,freq:f.freq,day:parseInt(z.date.slice(8),10),every:f.every,
+  start:f.freq==='monthly'?first.slice(0,8)+'01':first,end:'',match:kwFrom(z.label)},L.map(t=>t.id));
+}
+function guessFreq(ds){
+ if(ds.length<2)return{freq:'monthly',every:1};
+ const g=[];for(let i=1;i<ds.length;i++)g.push(bkDays(ds[i-1],ds[i]));
+ g.sort((a,b)=>a-b);const m=g[Math.floor(g.length/2)];
+ if(m>=25&&m<=35)return{freq:'monthly',every:1};
+ if(m>=340&&m<=390)return{freq:'yearly',every:1};
+ if(m>=5&&m<=9)return{freq:'weekly',every:1};
+ if(m>0&&m%7===0)return{freq:'weekly',every:m/7};
+ return{freq:'days',every:Math.max(1,m)};
+}
+/* Rattache les lignes (ids) à la récurrence r, sans tolérance : chaque ligne, dans l'ordre chronologique, prend l'échéance libre la plus proche de sa date
+   (à défaut, une clé à sa propre date) et garde sa date et son montant réels. Le montant de la récurrence suit l'historique de ces lignes (changements datés).
+   Les échéances restées sans ligne entre la première et la dernière ligne sont ignorées (skips). */
+function attachLines(r,ids){
+ const L=S.tx.filter(t=>ids.includes(t.id)&&!t.recKey&&!t.xfer).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+ if(!L.length)return{n:0,h:0,gaps:0};
+ let O=[];
+ for(let m=addMonths(monthOf(L[0].date),-1),e=addMonths(monthOf(L[L.length-1].date),1);m<=e;m=addMonths(m,1))O=O.concat(occ(r,m));
+ const used=new Set(),pairs=[];
+ L.forEach(t=>{
+  let best=null,bd=1e9;
+  O.forEach(d=>{if(used.has(d))return;const x=Math.abs(bkDays(t.date,d));if(x<bd){bd=x;best=d;}});
+  const k=best||t.date;used.add(k);pairs.push({t,d:k});
+  t.recKey=r.id+'|'+k;t.cat=r.cat;t.sub=r.sub;if(r.payee&&!t.payee)t.payee=r.payee;
+ });
+ pairs.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+ const h=[{from:'0000-01-01',amount:pairs[0].t.amount}];
+ pairs.forEach(p=>{if(Math.abs(p.t.amount-h[h.length-1].amount)>0.004)h.push({from:p.d,amount:p.t.amount});});
+ const lastD=pairs[pairs.length-1].d,lastA=h[h.length-1].amount;
+ if(Math.abs(r.amount-lastA)>0.004){const nx=new Date(lastD+'T12:00:00');nx.setDate(nx.getDate()+1);h.push({from:ymd(nx),amount:r.amount});}
+ if(h.length>1){r.hist=h;r.amount=amountAt(r,today());}
+ let gaps=0;
+ O.forEach(d=>{const k=r.id+'|'+d;if(d>pairs[0].d&&d<lastD&&!used.has(d)&&!S.skips.includes(k)){S.skips.push(k);gaps++;}});
+ return{n:L.length,h:h.length,gaps};
 }
 
 /* ---------- rappel de sauvegarde ---------- */
@@ -1783,6 +1833,7 @@ function act(a,ds,el){
  else if(a==='togsel'){if(sel){if(sel.has(ds.id))sel.delete(ds.id);else sel.add(ds.id);refreshList();}}
  else if(a==='selall'){if(sel){const ids=filteredTx().items.filter(t=>!t.virtual).map(t=>t.id);if(ids.length&&ids.every(id=>sel.has(id)))sel=new Set();else sel=new Set(ids);refreshList();}}
  else if(a==='bulk')openBulk();
+ else if(a==='selrec')recFromSel();
  else if(a==='applybulk')applyBulk();
  else if(a==='delbulk'){if(sel&&confirm('Supprimer '+sel.size+' ligne(s) ? Action irréversible.')){const px=new Set(S.tx.filter(x=>sel.has(x.id)&&x.xfer).map(x=>x.xfer));S.tx=S.tx.filter(x=>!sel.has(x.id)&&!(x.xfer&&px.has(x.xfer)));sel=null;save();closeModal();render();}}
  else if(a==='edittx')openTx(ds.id);

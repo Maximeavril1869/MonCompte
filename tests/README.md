@@ -15,6 +15,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 tests/test_regles_et_tiers.py
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_replis.py
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_tri_manuel.py
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_tiers_recurrence.py
+PYTHONDONTWRITEBYTECODE=1 python3 tests/test_recurrence_depuis_lignes.py
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_cartes_credit.py
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_budget_jour.py
 PYTHONDONTWRITEBYTECODE=1 python3 tests/test_decouvert_plafonds.py

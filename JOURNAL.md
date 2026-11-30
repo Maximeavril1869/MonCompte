@@ -3,6 +3,14 @@
 Journal des opérations réalisées sur le projet, à relire pour savoir où il en est.
 Les entrées les plus récentes sont en haut. À chaque intervention, ajouter une entrée datée.
 
+## 2026-11-30 (suite 2) — 74 : créer une récurrence à partir de lignes cochées
+
+- Demande : sélectionner des lignes et les transformer en récurrence, même si montants et dates diffèrent. Choix de Maxime : la récurrence reprend l'écriture la plus récente, les autres sont des mises à jour à leur date.
+- Fait : bouton « Récurrence » en mode « Sélectionner plusieurs » (Lignes). Formulaire pré-rempli avec la ligne la plus récente (libellé = tiers sinon libellé, tiers, montant, catégorie, compte, jour, mot-clé CSV `kwFrom`) ; fréquence déduite de l'écart médian (`guessFreq`), modifiable ; début = 1er du mois de la plus ancienne (mensuelle) ou sa date.
+- À l'enregistrement (`attachLines`) : chaque ligne, dans l'ordre chronologique, devient l'échéance libre la plus proche (aucune tolérance, aucune ligne écartée ; à défaut une clé à sa propre date), garde sa date et son montant, prend la catégorie de la récurrence. L'historique de montant (`hist`) est reconstitué à partir des lignes. Les échéances sans ligne entre la première et la dernière sont marquées « ignorées » (`skips`). Virements et lignes déjà rattachées sont exclus (avec confirmation). Message récapitulatif.
+- Correctif : `sw.js` avait été vidé par erreur dans la livraison 73 (fichier de 0 octet, plus de cache hors ligne) ; rétabli et passé à `compte-v74`.
+- Tests : nouveau `tests/test_recurrence_depuis_lignes.py` (16 vérifications). Toute la batterie passe. `APP_VERSION` 74.
+
 ## 2026-11-30 (suite) — 73 : champ Tiers dans les récurrences
 
 - Constat : le formulaire de récurrence n'avait pas de champ Tiers (les lignes, paiements en plusieurs fois et règles l'avaient).
