@@ -27,7 +27,7 @@ def importe(pg, texte):
 def test_releves(browser):
     print('Relevés et rapprochement')
     pg = device(browser, FauxSupabase())
-    check('version 75', pg.evaluate("() => APP_VERSION") == '75')
+    check('version 76', pg.evaluate("() => APP_VERSION") == '76')
     check('S.stmts existe', pg.evaluate("() => Array.isArray(S.stmts)"))
     pg.evaluate("() => { S.tx.push({id:'old',date:'2026-01-01',label:'ANCIEN',amount:-1,cat:'Divers',sub:'Non classé',payee:'',acc:S.accounts[0].id}); save(); }")
     # import des opérations avec la colonne Relevé
@@ -77,10 +77,37 @@ def test_releves(browser):
     check('aucune erreur JavaScript', not pg.errors, pg.errors)
 
 
+def test_toutes_ecritures_et_tri(browser):
+    print('Toutes les écritures et tri')
+    pg = device(browser, FauxSupabase())
+    pg.evaluate("""() => { const a = S.accounts[0].id; const m = today().slice(0, 7);
+      [['t1', '2024-01-10', 'ZEBRE', -30], ['t2', '2025-06-05', 'ABEILLE', -5], ['t3', m + '-02', 'MANGUE', 100]].forEach(([id, date, label, amount]) => S.tx.push({id, date, label, amount, cat: 'Divers', sub: 'Non classé', payee: '', acc: a}));
+      save(); view = 'tx'; render(); }""")
+    ids = lambda: pg.evaluate("() => filteredTx().items.map(t => t.id)")
+    check('période seule : une ligne', ids() == ['t3'], ids())
+    pg.click('[data-a=alltx]')
+    check('toutes les écritures : 3 lignes, récentes d’abord', ids() == ['t3', 't2', 't1'], ids())
+    check('barre de période masquée', pg.locator('.mnav').count() == 0)
+    check('année affichée sur chaque ligne', 'row' in pg.inner_html('#list') and '2024' in pg.inner_text('#list'))
+    pg.click('[data-a=sortdir]')
+    check('date croissante', ids() == ['t1', 't2', 't3'], ids())
+    pg.select_option('#sortk', 'label')
+    check('tri par libellé croissant', ids() == ['t2', 't3', 't1'], ids())
+    pg.select_option('#sortk', 'amount')
+    check('tri par montant décroissant', ids() == ['t3', 't2', 't1'], ids())
+    pg.click('[data-a=selstart]')
+    pg.click('[data-a=selall]')
+    check('sélection multiple sur toutes les écritures', pg.evaluate("() => sel.size") == 3)
+    pg.click('[data-a=alltx]')
+    check('retour à la période : sélection réduite', pg.evaluate("() => sel.size") == 1)
+    check('aucune erreur JavaScript', not pg.errors, pg.errors)
+
+
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         test_releves(browser)
+        test_toutes_ecritures_et_tri(browser)
         browser.close()
     failed = [n for n, ok in T.RESULTS if not ok]
     print('\n%d vérifications, %d échec(s)' % (len(T.RESULTS), len(failed)))

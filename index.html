@@ -136,7 +136,7 @@ const KEY='compte-salaire-v1';
 /* Épargne bloquée et Bien : comptent dans le patrimoine net seulement. Jamais dans le reste à vivre, le budget du jour, les soldes des comptes cochés ni « Sortir du découvert », et on n'y saisit pas de lignes : on met à jour leur valeur (solde de référence). */
 const ILLIQ={bloque:1,bien:1};
 const isLiquid=a=>!ILLIQ[a.type];
-const APP_VERSION='75';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
+const APP_VERSION='76';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
 const CATS={
  'Revenus':['Salaire','Primes','Remboursements','Intérêts','Autres revenus'],
  'Logement':['Loyer / crédit','Charges','Énergie','Internet / téléphone','Assurance habitation','Travaux / mobilier'],
@@ -697,18 +697,26 @@ function txRow(t){
  else if(t.xfer)base=(t.amount<0?'Virement vers ':'Virement depuis ')+(o?esc(accName(o.acc)):'?');
  else base=esc(t.cat)+' › '+esc(t.sub);
  const sub2=(t.payee&&norm(t.label)!==norm(t.payee)?esc(t.label)+' · ':'')+base+(t.recKey?' · récurrent':'')+(t.st&&stById(t.st)?' · relevé '+esc(stById(t.st).num):'')+(S.accounts.length>1?' · '+esc(accName(t.acc)):'');
- return `<div class="row" data-a="${sel?'togsel':'edittx'}" data-id="${esc(t.id)}">${chk}<div class="d">${t.date.slice(8)}/${t.date.slice(5,7)}</div><div class="m"><div class="l">${esc(t.payee||t.label)}</div><div class="s">${sub2}</div></div><div class="a"><div class="${t.amount<0?'neg':'pos'}">${fmt(t.amount)}</div><div class="s">${fmt(t.bal)}</div></div></div>`;
+ return `<div class="row" data-a="${sel?'togsel':'edittx'}" data-id="${esc(t.id)}">${chk}<div class="d">${t.date.slice(8)}/${t.date.slice(5,7)}${allTx?'<div class="s">'+t.date.slice(0,4)+'</div>':''}</div><div class="m"><div class="l">${esc(t.payee||t.label)}</div><div class="s">${sub2}</div></div><div class="a"><div class="${t.amount<0?'neg':'pos'}">${fmt(t.amount)}</div>${sortK==='date'?`<div class="s">${fmt(t.bal)}</div>`:''}</div></div>`;
 }
 function filteredTx(){
  let items=withBalance();
- const active=!!(search||fcat||funcl||fst);
+ const active=!!(search||fcat||funcl||fst||allTx);
  if(!active){const R=range();items=items.filter(t=>t.date>=R.from&&t.date<=R.to);}
  if(search){const q=norm(search);items=items.filter(t=>norm(t.label+' '+(t.payee||'')+' '+t.cat+' '+t.sub).includes(q));}
  if(fcat)items=items.filter(t=>t.cat===fcat);
  if(funcl)items=items.filter(t=>t.sub==='Non classé');
  if(fst)items=items.filter(t=>!t.virtual&&t.st===fst);
- return{items:items.slice().reverse(),active};
+ if(sortK==='date')return{items:sortDesc?items.slice().reverse():items,active};
+ return{items:sortTx(items),active};
 }
+const SORTS={date:'Date',label:'Libellé',payee:'Tiers',cat:'Catégorie',amount:'Montant',st:'Relevé'};
+function sortTx(items){   // tri hors date : ordre stable, la date départage
+ const key=t=>sortK==='label'?norm(t.label):sortK==='payee'?norm(t.payee||''):sortK==='cat'?norm(t.cat+' '+t.sub):sortK==='amount'?t.amount:sortK==='st'?(t.st&&stById(t.st)?(stById(t.st).end||'')+String(stById(t.st).num).padStart(6,'0'):''):0;
+ const m=sortDesc?-1:1;
+ return items.map((t,i)=>[t,i,key(t)]).sort((a,b)=>{const x=a[2],y=b[2];if(x<y)return -m;if(x>y)return m;return b[0].date<a[0].date?-1:b[0].date>a[0].date?1:a[1]-b[1];}).map(x=>x[0]);
+}
+function sortCtl(){return `<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><select id="sortk" style="margin:0;flex:1;min-width:0" aria-label="Trier par">${Object.keys(SORTS).map(k=>`<option value="${k}" ${k===sortK?'selected':''}>Trier : ${SORTS[k]}</option>`).join('')}</select><button class="ghost small" data-a="sortdir" style="width:auto;white-space:nowrap" aria-label="${sortDesc?'Décroissant':'Croissant'}">${sortDesc?'▼':'▲'}</button><button class="${allTx?'primary':'ghost'} small" data-a="alltx" style="width:100%;white-space:nowrap">${allTx?'✓ ':''}Toutes les écritures</button></div>`;}
 function pruneSel(){if(!sel)return;const vis=new Set(filteredTx().items.map(t=>t.id));sel=new Set([...sel].filter(id=>vis.has(id)));}
 function selCtl(){
  if(!sel)return `<button class="ghost small" data-a="selstart">Sélectionner plusieurs</button>`+(S.accounts.length>1?`<button class="ghost small" data-a="newxfer">Virement</button>`:'')+stEntryHTML();
@@ -718,12 +726,12 @@ function listHTML(){
  const {items,active}=filteredTx();
  if(!items.length)return '<p class="mut">Aucune ligne.</p>';
  const real=items.filter(t=>!t.virtual),sum=real.reduce((a,t)=>a+t.amount,0);
- return `<div class="s" style="margin-bottom:6px">${real.length} ligne(s) · total ${fmt(sum)}${active?' · toutes périodes confondues (filtre actif)':''}</div>`+items.map(txRow).join('');
+ return `<div class="s" style="margin-bottom:6px">${real.length} ligne(s) · total ${fmt(sum)}${active?' · toutes périodes confondues'+(allTx?'':' (filtre actif)'):''}</div>`+items.map(txRow).join('');
 }
 function refreshList(){const l=$('list');if(l)l.innerHTML=listHTML();const c=$('selctl');if(c)c.innerHTML=selCtl();}
 function linesHTML(){
  const cats=catKeys().concat(['Virement']).map(c=>`<option ${c===fcat?'selected':''}>${esc(c)}</option>`).join('');
- return `${accFoldHTML()}${monthNav()}<input id="s" type="search" placeholder="Rechercher (libellé, tiers, catégorie…)" value="${esc(search)}">
+ return `${accFoldHTML()}${allTx?'':monthNav()}<input id="s" type="search" placeholder="Rechercher (libellé, tiers, catégorie…)" value="${esc(search)}">${sortCtl()}
  <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><select id="fcat" style="margin:0"><option value="">Toutes catégories</option>${cats}</select><label style="display:flex;align-items:center;gap:6px;white-space:nowrap;margin:0;color:var(--tx)"><input type="checkbox" id="funcl" ${funcl?'checked':''} style="width:20px;height:20px;margin:0;padding:0">Non classées</label></div>
  ${fst&&stById(fst)?`<div class="btns" style="margin-bottom:10px"><button class="ghost small" data-a="fstclear">${esc(stName(stById(fst)))} ✕</button></div>`:''}<div class="btns" id="selctl" style="margin-bottom:10px">${selCtl()}</div>
  <div class="card" id="list">${listHTML()}</div>${sel?'':'<button class="fab" data-a="newtx" aria-label="Ajouter">+</button>'}`;
@@ -732,7 +740,7 @@ function linesHTML(){
    S.stmts : relevés d'un compte {id, acc, num, start, end, open, close} (soldes null = inconnus). Une ligne rattachée porte t.st = id du relevé.
    Lignes rattachables : celles du compte du relevé et de ses cartes à débit différé (achats rattachés au relevé de leur prélèvement).
    Rapprochement : solde de début + lignes rattachées = solde calculé, comparé au solde de fin. */
-let stAcc=null,fst='';
+let stAcc=null,fst='',allTx=false,sortK='date',sortDesc=true;   // allTx : toutes les écritures (sans période) ; tri de la liste Lignes
 const stById=id=>S.stmts.find(s=>s.id===id);
 const stName=s=>'Relevé n° '+s.num+(s.end?' du '+frDate(s.end):'');
 function stAccIds(acc){return [acc].concat(S.accounts.filter(a=>a.type==='differe'&&a.debitAcc===acc).map(a=>a.id));}
@@ -1976,6 +1984,8 @@ function act(a,ds,el){
  else if(a==='selall'){if(sel){const ids=filteredTx().items.filter(t=>!t.virtual).map(t=>t.id);if(ids.length&&ids.every(id=>sel.has(id)))sel=new Set();else sel=new Set(ids);refreshList();}}
  else if(a==='bulk')openBulk();
  else if(a==='selrec')recFromSel();
+ else if(a==='sortdir'){sortDesc=!sortDesc;render();}
+ else if(a==='alltx'){allTx=!allTx;pruneSel();render();}
  else if(a==='selstm')openStmPick();
  else if(a==='applystm')applyStmPick();
  else if(a==='openstm'){sel=null;view='stm';window.scrollTo(0,0);render();}
@@ -2097,6 +2107,7 @@ document.addEventListener('change',e=>{
  else if(t.id==='bk_every'){S.bk.every=parseInt(t.value);S.bk.snooze=null;save(true);render();}
  else if(t.dataset&&t.dataset.imp){imp.map[t.dataset.imp]=parseInt(t.value);render();}
  else if(t.name==='mode'){imp.map.mode=t.value;render();}
+ else if(t.id==='sortk'){sortK=t.value;sortDesc=(sortK==='date'||sortK==='amount');render();}
  else if(t.id==='fcat'){fcat=t.value;pruneSel();render();}
  else if(t.id==='funcl'){funcl=t.checked;pruneSel();render();}
  else if(t.id==='r_start'&&$('r_day')&&$('r_freq').value==='monthly'){const dd=parseInt(t.value.slice(8));if(dd)$('r_day').value=dd;}

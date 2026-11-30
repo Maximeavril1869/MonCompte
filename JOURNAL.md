@@ -3,6 +3,13 @@
 Journal des opérations réalisées sur le projet, à relire pour savoir où il en est.
 Les entrées les plus récentes sont en haut. À chaque intervention, ajouter une entrée datée.
 
+## 2026-11-30 (suite 4) — 76 : toutes les écritures et tri dans Lignes
+
+- Demande : modifier dans MonCompte plutôt que dans LecteurDocs ; afficher toutes les écritures et les trier pour la sélection multiple et la modification rapide.
+- Fait : dans Lignes, bouton « Toutes les écritures » (sans période, année affichée sur chaque ligne, barre de période masquée) et tri par Date, Libellé, Tiers, Catégorie, Montant ou Relevé, croissant ou décroissant (▼ / ▲). Fonctionne avec « Sélectionner plusieurs » (Tout sélectionner = lignes affichées) et les filtres existants. Hors tri par date, le solde courant de chaque ligne est masqué (il n'a plus de sens).
+- Pas de changement de données. Version 76, `sw.js` en `compte-v76`.
+- Tests : `test_releves.py` complété (27 vérifications) ; toute la batterie passe (dont débordements 320 px).
+
 ## 2026-11-30 (suite 3) — 75 : relevés et rapprochement (pointage)
 
 - Demande : rattacher les opérations à un relevé comme dans un logiciel comptable, pour faciliter le contrôle. Choix de Maxime : import depuis LecteurDocs **et** saisie manuelle.
