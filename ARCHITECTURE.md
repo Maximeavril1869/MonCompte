@@ -49,7 +49,7 @@ Contenu de l'état `S` :
 |---|---|
 | `accounts` | Comptes : nom, type (`courant`, `livret`, `credit`, `differe`, `emprunt`), solde repère (`anchor`), inclusion dans le reste à vivre (`cash`), plafond, compte et jour de débit pour le différé |
 | `shown` | Comptes cochés dans la vue consolidée |
-| `tx` | Lignes réelles : date, libellé, montant, catégorie, sous-catégorie, tiers, compte, lien de virement, clé de récurrence |
+| `tx` | Lignes réelles : date, libellé, montant, catégorie, sous-catégorie, tiers, compte, lien de virement, clé de récurrence, `src` (facultatif : libellé d'origine d'une ligne dont le libellé a été vidé en masse ; sert uniquement à la détection des doublons à l'import) |
 | `rec` | Récurrences : libellé, tiers (`payee`, facultatif), fréquence, jour, début/fin, montant (avec changements datés), compte, mot-clé CSV |
 | `plans` | Paiements en plusieurs fois : liste d'échéances mensuelles |
 | `rules` | Règles de classement automatique (mot-clé, catégorie, sous-catégorie, tiers facultatif), **dans l'ordre de priorité** : la première qui correspond l'emporte |
@@ -75,7 +75,7 @@ Navigation en bas, 5 vues (objet `VIEWS`) :
 | Vue | Fonction | Contenu |
 |---|---|---|
 | Accueil | `homeHTML` | Carte « Budget du jour », cartes de découvert et plafonds (`cardsHTML`), solde, graphique, répartition, bloc « Sortir du découvert », échéances à valider (le rappel de sauvegarde est en tête de toutes les vues) |
-| Lignes | `linesHTML` | Liste filtrable, sélection multiple et modification groupée |
+| Lignes | `linesHTML` | Liste filtrable, sélection multiple et modification groupée (`openBulk` / `applyBulk` / `applyBulkTo` ; case « Vider le libellé » = `o.clr`, distincte du champ Libellé vide qui ne change rien ; v79) |
 | Récurrent | `recHTML` | Échéances à valider, récurrences, paiements en plusieurs fois |
 | Import | `impHTML` | Import CSV avec choix des colonnes |
 | Réglages | `setHTML` | Menus repliables : Comptes (groupés par organisme), budgets, jours de paie, règles, synchronisation, sauvegarde et restauration, zone dangereuse |

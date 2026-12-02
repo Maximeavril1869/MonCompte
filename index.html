@@ -136,7 +136,7 @@ const KEY='compte-salaire-v1';
 /* Épargne bloquée et Bien : comptent dans le patrimoine net seulement. Jamais dans le reste à vivre, le budget du jour, les soldes des comptes cochés ni « Sortir du découvert », et on n'y saisit pas de lignes : on met à jour leur valeur (solde de référence). */
 const ILLIQ={bloque:1,bien:1};
 const isLiquid=a=>!ILLIQ[a.type];
-const APP_VERSION='78';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
+const APP_VERSION='79';   // identique au numéro de la constante V de sw.js (compte-v62) : à incrémenter ensemble à chaque livraison
 const CATS={
  'Revenus':['Salaire','Primes','Remboursements','Intérêts','Autres revenus'],
  'Logement':['Loyer / crédit','Charges','Énergie','Internet / téléphone','Assurance habitation','Travaux / mobilier'],
@@ -697,7 +697,7 @@ function txRow(t){
  else if(t.xfer&&o&&o.cnt)base='Remboursement depuis '+esc(accName(o.acc));
  else if(t.xfer)base=(t.amount<0?'Virement vers ':'Virement depuis ')+(o?esc(accName(o.acc)):'?');
  else base=esc(t.cat)+' › '+esc(t.sub);
- const sub2=(t.payee&&norm(t.label)!==norm(t.payee)?esc(t.label)+' · ':'')+base+(t.recKey?' · récurrent':'')+(t.st&&stById(t.st)?' · relevé '+esc(stById(t.st).num):'')+(S.accounts.length>1?' · '+esc(accName(t.acc)):'');
+ const sub2=(t.payee&&t.label&&norm(t.label)!==norm(t.payee)?esc(t.label)+' · ':'')+base+(t.recKey?' · récurrent':'')+(t.st&&stById(t.st)?' · relevé '+esc(stById(t.st).num):'')+(S.accounts.length>1?' · '+esc(accName(t.acc)):'');
  return `<div class="row" data-a="${sel?'togsel':'edittx'}" data-id="${esc(t.id)}">${chk}<div class="d">${t.date.slice(8)}/${t.date.slice(5,7)}${allTx?'<div class="s">'+t.date.slice(0,4)+'</div>':''}</div><div class="m"><div class="l">${esc(t.payee||t.label)}</div><div class="s">${sub2}</div></div><div class="a"><div class="${t.amount<0?'neg':'pos'}">${fmt(t.amount)}</div>${sortK==='date'?`<div class="s">${fmt(t.bal)}</div>`:''}</div></div>`;
 }
 function filteredTx(){
@@ -906,7 +906,7 @@ function doImpStm(){
  stAcc=imp.acc;imp=null;save();view='stm';window.scrollTo(0,0);render();
  alert(add+' relevé(s) créé(s), '+upd+' complété(s).');
 }
-function applyBulkTo(ids,o){let n=0;S.tx.forEach(t=>{if(!ids.has(t.id))return;if(o.cat&&!t.xfer){t.cat=o.cat;t.sub=o.sub;}if(o.payee)t.payee=o.payee;if(o.lab)t.label=o.lab;if(o.date)t.date=o.date;if(o.acc)t.acc=o.acc;n++;});return n;}
+function applyBulkTo(ids,o){let n=0;S.tx.forEach(t=>{if(!ids.has(t.id))return;if(o.cat&&!t.xfer){t.cat=o.cat;t.sub=o.sub;}if(o.payee)t.payee=o.payee;if(o.clr){if(t.label&&t.src==null)t.src=t.label;t.label='';}else if(o.lab)t.label=o.lab;if(o.date)t.date=o.date;if(o.acc)t.acc=o.acc;n++;});return n;}
 function bulkRuleKw(q,ids,o){
  const kw=norm(q);
  if(!o.cat||kw.length<3||S.rules.some(r=>r.kw===kw))return '';
@@ -920,14 +920,15 @@ function openBulk(){
  <label>Catégorie<select id="bk_cat" data-catsel="bk_sub"><option value="">— inchangée —</option>${catOptions('')}</select></label>
  <label>Sous-catégorie<select id="bk_sub"></select></label>
  <label>Libellé<input id="bk_lab" placeholder="inchangé si vide"></label>
+ <label class="chk" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="bk_clr" style="width:22px;height:22px;margin:0;flex:none">Vider le libellé de ces lignes</label>
  <label>Date<input id="bk_date" type="date"></label>
  ${liqAccs().length>1?`<label>Compte<select id="bk_acc"><option value="">— inchangé —</option>${liqAccs().map(a=>`<option value="${esc(a.id)}">${esc(accName(a.id))}</option>`).join('')}</select></label>`:''}
  <div class="btns"><button class="ghost" data-a="closem">Annuler</button><button class="primary" data-a="applybulk">Appliquer</button></div>
  <div style="margin-top:10px"><button class="danger" style="width:100%" data-a="delbulk">Supprimer ces ${sel.size} ligne(s)</button></div>`);
 }
 function applyBulk(){
- const o={payee:upP($('bk_pay').value),cat:$('bk_cat').value,sub:$('bk_sub').value,lab:$('bk_lab').value.trim(),date:$('bk_date').value,acc:$('bk_acc')?$('bk_acc').value:''};
- if(!o.payee&&!o.cat&&!o.lab&&!o.date&&!o.acc){alert('Rien à modifier.');return;}
+ const o={payee:upP($('bk_pay').value),cat:$('bk_cat').value,sub:$('bk_sub').value,lab:$('bk_lab').value.trim(),date:$('bk_date').value,acc:$('bk_acc')?$('bk_acc').value:'',clr:$('bk_clr').checked};
+ if(!o.payee&&!o.cat&&!o.lab&&!o.date&&!o.acc&&!o.clr){alert('Rien à modifier.');return;}
  const kw=bulkRuleKw(search,sel,o);
  applyBulkTo(sel,o);
  if(kw&&confirm('Appliquer aussi cette catégorie aux futurs imports dont le libellé contient « '+kw+' » ?')){
@@ -1959,7 +1960,7 @@ async function exportJSON(){
 function doImport(){
  const {ok}=impParse();
  const have={};
- S.tx.forEach(t=>{if(t.acc!==imp.acc)return;const k=t.date+'|'+t.amount.toFixed(2)+'|'+norm(t.label);(have[k]=have[k]||[]).push(t);});
+ S.tx.forEach(t=>{if(t.acc!==imp.acc)return;const k=t.date+'|'+t.amount.toFixed(2)+'|'+norm(t.src!=null?t.src:t.label);(have[k]=have[k]||[]).push(t);});
  let added=0,dup=0,last='',att=0;const home=stHome(imp.acc),sts=new Set();
  const stOf=r=>{if(!r.ref)return null;const s=stEnsure(home,r.ref.num,r.ref.end);sts.add(s.id);return s.id;};   // relevé créé au besoin, soldes complétés par le fichier « relevés »
  ok.forEach(r=>{

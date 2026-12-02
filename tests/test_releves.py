@@ -27,7 +27,7 @@ def importe(pg, texte):
 def test_releves(browser):
     print('Relevés et rapprochement')
     pg = device(browser, FauxSupabase())
-    check('version 78', pg.evaluate("() => APP_VERSION") == '78')
+    check('version 79', pg.evaluate("() => APP_VERSION") == '79')
     check('S.stmts existe', pg.evaluate("() => Array.isArray(S.stmts)"))
     pg.evaluate("() => { S.tx.push({id:'old',date:'2026-01-01',label:'ANCIEN',amount:-1,cat:'Divers',sub:'Non classé',payee:'',acc:S.accounts[0].id}); save(); }")
     # import des opérations avec la colonne Relevé

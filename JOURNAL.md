@@ -3,6 +3,13 @@
 Journal des opérations réalisées sur le projet, à relire pour savoir où il en est.
 Les entrées les plus récentes sont en haut. À chaque intervention, ajouter une entrée datée.
 
+## 2026-12-02 — 79 : vider le libellé en masse
+
+- Demande : en modification en masse, pouvoir vider le libellé de plusieurs écritures (catégorie, tiers et montant suffisent) ; ce n'est pas une suppression de lignes.
+- Fait : dans la fenêtre « Modifier n ligne(s) », nouvelle case **« Vider le libellé de ces lignes »**, distincte du champ Libellé laissé vide (qui reste « ne pas modifier »). Cochée, elle met `label` à `''` sur toutes les lignes sélectionnées ; tiers, catégorie, montant, date et compte intacts. Possible seule ou avec d'autres changements.
+- Précautions : le libellé d'origine est gardé dans `t.src` (invisible) et sert à la détection des doublons à l'import, pour qu'un nouvel import du même fichier ne recrée pas les lignes vidées. L'affichage de la ligne n'ajoute plus de « · » devant le détail quand le libellé est vide.
+- Version 79, `sw.js` en `compte-v79`. Tests : 3 vérifications ajoutées à `test_regles_et_tiers.py` ; versions mises à jour dans 3 tests ; toute la batterie passe.
+
 ## 2026-11-30 (suite 6) — 78 : catégorie Musique
 
 - Demande : ajouter la catégorie « Musique » avec les sous-catégories Instruments, Accessoires, Matériel.

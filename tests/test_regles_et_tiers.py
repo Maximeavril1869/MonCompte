@@ -132,12 +132,33 @@ def test_regles(browser):
     check('aucune erreur JavaScript', not pg.errors, pg.errors)
 
 
+def test_vider_libelle_en_masse(browser):
+    print('Modification en masse : vider le libellé')
+    pg = device(browser, FauxSupabase())
+    pg.on('dialog', lambda d: d.accept())
+    pg.evaluate("""() => { const a = S.accounts[0].id;
+      [['v1', 'CB LECLERC 0102', -10], ['v2', 'CB ALDI 0203', -20], ['v3', 'GARDE', -5]].forEach(([id, label, amount]) =>
+        S.tx.push({id, date: '2026-01-05', label, amount, cat: 'Divers', sub: 'Non classé', payee: id === 'v3' ? '' : 'MAG', acc: a}));
+      S.tx.push({id: 'v4', date: '2026-01-05', label: 'Nu', amount: -1, cat: 'Divers', sub: 'Non classé', payee: '', acc: a});
+      sel = new Set(['v1', 'v2', 'v4']); save(); openBulk(); }""")
+    check('case « Vider le libellé » présente', pg.locator('#bk_clr').count() == 1)
+    pg.click('#bk_clr')
+    pg.click('[data-a=applybulk]')
+    r = pg.evaluate("() => ['v1','v2','v3','v4'].map(i => { const t = S.tx.find(x => x.id === i); return [t.label, t.src, t.payee]; })")
+    check('libellés vidés sur les lignes cochées, les autres intactes, tiers conservé', r == [['', 'CB LECLERC 0102', 'MAG'], ['', 'CB ALDI 0203', 'MAG'], ['GARDE', None, ''], ['', 'Nu', '']], r)
+    check('un champ libellé vide sans la case ne change rien',
+          pg.evaluate("() => { sel = new Set(['v3']); openBulk(); return true; }") and (pg.click('[data-a=applybulk]') or True)
+          and pg.evaluate("() => S.tx.find(x => x.id === 'v3').label") == 'GARDE')
+    check('aucune erreur JavaScript', not pg.errors, pg.errors)
+
+
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         test_categorie_et_migration(browser)
         test_saisie_manuelle(browser)
         test_regles(browser)
+        test_vider_libelle_en_masse(browser)
         browser.close()
     failed = [n for n, ok in T.RESULTS if not ok]
     print('\n%d vérifications, %d échec(s)' % (len(T.RESULTS), len(failed)))

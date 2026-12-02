@@ -48,7 +48,7 @@ def test_tiers(browser):
     pg.click('[data-a=paymerge]'); pg.fill('#pay_to', 'Aldi Market')
     pg.once('dialog', lambda d: d.accept()); pg.click('[data-a=dopaymerge]')
     check('renommage', pg.evaluate("() => S.tx.find(t => t.id === 't4').payee") == 'ALDI MARKET')
-    check('version 78', pg.evaluate("() => APP_VERSION") == '78')
+    check('version 79', pg.evaluate("() => APP_VERSION") == '79')
     check('aucune erreur JavaScript', not pg.errors, pg.errors)
 
 
